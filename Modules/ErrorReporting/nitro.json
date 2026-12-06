@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "errorreporting"],
+  "apple": {
+    "moduleName": "ErrorReporting"
+  },
+  "android": {
+    "namespace": ["app", "errorreporting"],
+    "cxxLibName": "ErrorReporting"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

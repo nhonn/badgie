@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "purchases"],
+  "apple": {
+    "moduleName": "Purchases"
+  },
+  "android": {
+    "namespace": ["app", "purchases"],
+    "cxxLibName": "Purchases"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}
