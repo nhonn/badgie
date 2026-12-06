@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "viewfx"
+  ],
+  "apple": {
+    "moduleName": "ViewFx"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "viewfx"
+    ],
+    "cxxLibName": "ViewFx"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}
