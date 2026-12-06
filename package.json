@@ -1,0 +1,56 @@
+{
+  "dependencies": {
+    "@react-navigation/core": "7.24.0",
+    "app-errorreporting": "workspace:*",
+    "app-purchases": "workspace:*",
+    "i18next": "27.2.10",
+    "nanalytics": "0.1.0",
+    "nitro-mmkv": "0.3.0",
+    "nitro-ui-cli": "0.3.0",
+    "nitro-ui-core": "0.3.0",
+    "nitro-ui-layout-yoga": "0.3.0",
+    "nitro-ui-navigation": "0.3.0",
+    "nitro-ui-renderer": "0.3.0",
+    "nitro-ui-tgfx": "^0.4.0",
+    "qrcode": "^1.5.4",
+    "react": "19.3.0",
+    "react-hook-form": "7.92.0",
+    "react-i18next": "18.0.3",
+    "app-device": "workspace:*",
+    "app-viewfx": "workspace:*"
+  },
+  "workspaces": [
+    "Modules/*"
+  ],
+  "name": "badgie",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4.4"
+  },
+  "scripts": {
+    "postinstall": "nitro-ui prepare",
+    "prepare": "git rev-parse --git-dir > /dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "start": "nitro-ui start",
+    "ios": "nitro-ui ios",
+    "android": "nitro-ui android",
+    "rename": "bun scripts/rename.ts",
+    "bugsnag:upload": "bun scripts/bugsnag-upload.ts",
+    "clean": "bun scripts/clean.ts",
+    "test": "bun test src"
+  },
+  "devDependencies": {
+    "@bugsnag/cli": "^3.10.7",
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  },
+  "patchedDependencies": {
+    "nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8": "patches/nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8.patch",
+    "nitro-ui-bundler@0.3.0": "patches/nitro-ui-bundler@0.3.0.patch",
+    "nitro-ui-navigation@0.3.0": "patches/nitro-ui-navigation@0.3.0.patch"
+  },
+  "trustedDependencies": [
+    "@bugsnag/cli"
+  ]
+}

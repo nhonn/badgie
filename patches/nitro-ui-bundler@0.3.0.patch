@@ -1,0 +1,71 @@
+diff --git a/src/buildOptions.ts b/src/buildOptions.ts
+index bf080497053b659939b81575e580ec4c22058cc1..ed03303ac375e437cf2addd8fe76f35c8866f108 100644
+--- a/src/buildOptions.ts
++++ b/src/buildOptions.ts
+@@ -3,6 +3,7 @@ import type { BundleOptions } from './bundle'
+ import { inlinePlatform } from './inlinePlatform'
+ import { nativeAssets } from './nativeAssets'
+ import { optimizeNitroReexports } from './optimizeNitroReexports'
++import { publicEnvDefines } from './publicEnv'
+ import { reactCompiler } from './reactCompiler'
+ import { removeRuntimeImports } from './removeRuntimeImports'
+ 
+@@ -21,6 +22,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
+     transform: {
+       // Selects React's development or production build.
+       define: {
++        ...publicEnvDefines(entry),
+         __DEV__: mode === 'development' ? 'true' : 'false',
+         'process.env.NODE_ENV': JSON.stringify(mode),
+       },
+diff --git a/src/publicEnv.ts b/src/publicEnv.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9fe270135
+--- /dev/null
++++ b/src/publicEnv.ts
+@@ -0,0 +1,45 @@
++import { existsSync, readFileSync } from 'node:fs'
++import { dirname, join } from 'node:path'
++
++const prefix = 'NITRO_PUBLIC_'
++
++/** The nearest directory above the entry with an app.json. */
++export function findProjectRoot(entry: string): string | undefined {
++  let directory = dirname(entry)
++  while (true) {
++    if (existsSync(join(directory, 'app.json'))) return directory
++    const parent = dirname(directory)
++    if (parent === directory) return undefined
++    directory = parent
++  }
++}
++
++function parseEnvFile(path: string): Record<string, string> {
++  const values: Record<string, string> = {}
++  if (!existsSync(path)) return values
++  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
++    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line)
++    if (match === null) continue
++    const [, key, raw] = match
++    const quoted = /^(['"])(.*)\1$/.exec(raw!)
++    values[key!] = quoted === null ? raw!.replace(/\s+#.*$/, '') : quoted[2]!
++  }
++  return values
++}
++
++/**
++ * `process.env.NITRO_PUBLIC_*` replacements for the app bundle, read from the project's `.env` and `.env.local`.
++ * Variables in the build's environment win, so CI can supply them without a file.
++ * Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships inside the JavaScript bundle. Hermes has no
++ * `process` global, so any other `process.env` read becomes an empty object and unset variables read as `undefined`.
++ */
++export function publicEnvDefines(entry: string): Record<string, string> {
++  const root = findProjectRoot(entry)
++  const files = root === undefined ? {} : { ...parseEnvFile(join(root, '.env')), ...parseEnvFile(join(root, '.env.local')) }
++  // More specific defines take precedence over this fallback.
++  const defines: Record<string, string> = { 'process.env': '{}' }
++  for (const [key, value] of Object.entries({ ...files, ...process.env })) {
++    if (key.startsWith(prefix) && value !== undefined) defines[`process.env.${key}`] = JSON.stringify(value)
++  }
++  return defines
++}

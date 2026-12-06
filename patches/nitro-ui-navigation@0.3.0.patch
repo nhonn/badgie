@@ -1,0 +1,26 @@
+diff --git a/src/TabNavigationOptions.ts b/src/TabNavigationOptions.ts
+index 7c7203e9ae22fbbaaddebea7a838c5ac0c4e82c9..38e14d4ecc95ebfba2a1aab2f2df3f31317a0039 100644
+--- a/src/TabNavigationOptions.ts
++++ b/src/TabNavigationOptions.ts
+@@ -18,6 +18,8 @@ export type TabBarIcon = TabBarImage | TabBarSymbol
+ export interface TabNavigationOptions {
+   /** The native tab bar title. Defaults to the route name. */
+   title?: string
++  /** Whether to show the tab screen's native navigation bar. Defaults to true. */
++  headerShown?: boolean
+   /** The native tab bar icon. */
+   tabBarIcon?: TabBarIcon
+   /** Text shown in a badge on the native tab bar icon. */
+diff --git a/src/createBottomTabNavigator.tsx b/src/createBottomTabNavigator.tsx
+index ea6b201786e676361f5487b98fa5b15f3289ccb3..c003e69d27269cfa7cd26bcefe20d281319591b8 100644
+--- a/src/createBottomTabNavigator.tsx
++++ b/src/createBottomTabNavigator.tsx
+@@ -69,7 +69,7 @@ function BottomTabNavigator(props: NavigatorProps) {
+     else tabBarImage = icon
+     const badge = descriptor.options.tabBarBadge?.toString()
+     return (
+-      <StackScreen key={route.key} title={title} headerShown={true} headerTintColor={undefined} presentation="card" sharedElementId={undefined} sheetAllowedDetents={undefined} sheetInitialDetentIndex={undefined} sheetGrabberVisible={undefined} sheetCornerRadius={undefined} tabBarImage={tabBarImage} tabBarSFSymbol={tabBarSFSymbol} tabBarBadge={badge}>
++      <StackScreen key={route.key} title={title} headerShown={descriptor.options.headerShown ?? true} headerTintColor={undefined} presentation="card" sharedElementId={undefined} sheetAllowedDetents={undefined} sheetInitialDetentIndex={undefined} sheetGrabberVisible={undefined} sheetCornerRadius={undefined} tabBarImage={tabBarImage} tabBarSFSymbol={tabBarSFSymbol} tabBarBadge={badge}>
+         {element}
+       </StackScreen>
+     )

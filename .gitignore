@@ -1,0 +1,14 @@
+node_modules/
+.nitro/
+.env
+.env.local
+.DS_Store
+ios/build/
+xcuserdata/
+android/build/
+android/app/build/
+android/.gradle/
+android/.kotlin/
+Modules/*/nitrogen/generated/
+Modules/*/.build/
+source/
