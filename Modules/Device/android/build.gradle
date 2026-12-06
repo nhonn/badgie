@@ -1,0 +1,4 @@
+dependencies {
+  implementation "androidx.lifecycle:lifecycle-process:2.8.7"
+  implementation "com.vanniktech:android-image-cropper:4.6.0"
+}
