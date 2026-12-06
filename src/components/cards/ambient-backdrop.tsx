@@ -1,0 +1,39 @@
+import type { ReactNode } from 'react'
+import { View } from 'nitro-ui-renderer'
+import { Blur, Canvas, LinearGradient, Rect, TgfxImage } from 'nitro-ui-tgfx'
+
+import { useCardImage } from '../../hooks/useCardImage'
+import { useWindowSize } from '../../hooks/useWindowSize'
+import { CanvasColors } from '../../theme/constants/colors'
+
+const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
+const canvasLayout = { flex: 1 } as const
+
+// Blurred, darkened copy of a card image behind a dark screen; a plain gradient without one.
+// `children` are canvas nodes drawn over it, on the same canvas.
+export function AmbientBackdrop({ uri, children }: { uri: string | null; children?: ReactNode }) {
+  const { width, height } = useWindowSize()
+  // 48 px source: cheap to blur and already soft when stretched to the screen.
+  const image = useCardImage(uri, 48)
+
+  return (
+    <View isUserInteractionEnabled={false} layout={fillLayout}>
+      <Canvas composite="texture" layout={canvasLayout}>
+        <Rect height={height} width={width} x={0} y={0}>
+          <LinearGradient
+            colors={[CanvasColors.raised, CanvasColors.background]}
+            end={{ x: 0, y: height }}
+            start={{ x: 0, y: 0 }}
+          />
+        </Rect>
+        {image ? (
+          <TgfxImage fit="cover" height={height} image={image} width={width} x={0} y={0}>
+            <Blur blur={24} tileMode="clamp" />
+          </TgfxImage>
+        ) : null}
+        <Rect color={CanvasColors.background} height={height} opacity={0.55} width={width} x={0} y={0} />
+        {children}
+      </Canvas>
+    </View>
+  )
+}

@@ -1,0 +1,516 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Platform } from 'nitro-ui-core'
+import { useSafeAreaInsets, View, type ViewRef, type ViewSpec } from 'nitro-ui-renderer'
+
+import { CARD_ASPECT, CARD_DESIGN_WIDTH, CardFace } from '../../components/cards/card-face'
+import { cardCovered, cardOrigin, ringCardMatrix } from '../../components/cards/card-open'
+import { EmptyState } from '../../components/common/empty-state'
+import { Icon } from '../../components/common/icon'
+import { IconButton } from '../../components/common/icon-button'
+import { TactilePressable } from '../../components/common/tactile-pressable'
+import { useGestures, usePan } from '../../gestures'
+import { useReducedMotion } from '../../hooks/useAppState'
+import { useStatusBar } from '../../hooks/useStatusBar'
+import { useWindowSize } from '../../hooks/useWindowSize'
+import {
+  Easing,
+  Extrapolation,
+  interpolate,
+  setMatrix,
+  setTransform2D,
+  setZ,
+  useAnimatedReaction,
+  useDerivedValue,
+  useFrameCallback,
+  useSharedValue,
+  useViewDriver,
+  withRepeat,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from '../../motion'
+import { useScreenFocused } from '../../navigation/focus'
+import { openEditor, openShow } from '../../navigation/overlays'
+import { useCard, useCardsStore } from '../../stores/cards'
+import { CanvasColors } from '../../theme/constants/colors'
+import { Springs } from '../../theme/constants/motion'
+import { Box, mergeRefs } from '../../ui'
+import { haptic } from '../../utils/haptics'
+import { RingStage, type RingPose } from './ring-stage'
+
+const TURN = 2 * Math.PI
+/** How far above the ring the camera starts, and the range a vertical drag can move it; it stays where it is left. */
+const REST_TILT = (20 * Math.PI) / 180
+const MIN_TILT = (-10 * Math.PI) / 180
+const MAX_TILT = (25 * Math.PI) / 180
+/** The ring leans a little so it reads as floating, not standing; spinning banks it further. */
+const REST_ROLL = (-7 * Math.PI) / 180
+const MAX_LEAN = (7 * Math.PI) / 180
+/** Spin speed, in radians a second, at which the lean and the spread are at their fullest. */
+const FULL_SPEED = 3
+/** How much wider the ring gets at full speed. */
+const SPREAD = 0.06
+/** How long the measured spin speed takes to catch up with the real one. */
+const SPEED_SMOOTHING_MS = 280
+/** Radians of tilt per point of drag. */
+const TILT_PER_POINT = 0.0025
+/** The most a drag can pull the camera past its limits; it eases back on release. */
+const TILT_GIVE = (6 * Math.PI) / 180
+/** Ring radius relative to cards standing edge to edge; the extra is the space between cards. */
+const RING_GAP = 1.12
+/** Seconds of flick velocity carried into the spin after release. */
+const FLICK_SECONDS = 0.2
+/** Starting slope of `Easing.out(Easing.exp)`; sizes a glide so it leaves at the finger's speed. */
+const GLIDE_SLOPE = 10 * Math.LN2
+/** How dark the card at the very back gets. */
+const BACK_DIM = 0.62
+/** Corner radius of a card in design units; the dimming layer follows it. */
+const CARD_RADIUS = 28
+/** Height of everything that is not the ring: the header and breathing room. */
+const CHROME_HEIGHT = 120
+/** How long the ring waits untouched before it starts turning on its own, and how long it takes to get up to speed. */
+const IDLE_DELAY_MS = 3000
+const IDLE_RAMP_MS = 4000
+/** How long the idle show takes to fade once the ring is touched. */
+const IDLE_FADE_MS = 600
+/** Radians a second the idle ring turns: a full turn in about a minute. */
+const IDLE_SPEED = 0.1
+/** A lone card cannot go round without showing its back; it sways this far each way instead. */
+const IDLE_SWAY = (24 * Math.PI) / 180
+const IDLE_SWAY_SECONDS = 13
+/** The idle camera rises and falls this far, more slowly than the ring hovers. */
+const IDLE_BREATH = (3 * Math.PI) / 180
+const IDLE_BREATH_SECONDS = 19
+
+interface RingGeometry {
+  count: number
+  /** Angle between neighbouring cards; the cards always close the circle. */
+  step: number
+  radius: number
+  cardWidth: number
+  perspective: number
+}
+
+function ringGeometry(count: number, screenWidth: number, availableHeight: number): RingGeometry {
+  const halfStepTan = Math.tan(Math.PI / Math.max(count, 3))
+  // Cards are large enough that the ring runs past the screen edges; large wallets get narrower cards down to a floor.
+  const byWidth = Math.min(Math.max(1.2 * screenWidth * halfStepTan, screenWidth * 0.36), screenWidth * 0.46)
+  // The tilted ring is about 1.4 card heights tall at rest.
+  const byHeight = (availableHeight / 1.4) * CARD_ASPECT
+  const cardWidth = Math.round(Math.max(Math.min(byWidth, byHeight), 64))
+  // One or two cards cannot enclose a circle; give them a small orbit instead.
+  const radius = Math.max((cardWidth / 2 / halfStepTan) * RING_GAP, cardWidth * 0.9)
+
+  return {
+    count,
+    step: TURN / Math.max(count, 1),
+    radius,
+    cardWidth,
+    perspective: Math.max(screenWidth * 2.4, radius * 4),
+  }
+}
+
+interface RingMotion {
+  /** Rotation of the ring in radians; card `i` faces the camera when `i * step + spin` is 0. */
+  spin: SharedValue<number>
+  tilt: SharedValue<number>
+  /** Smoothed speed of `spin` in radians a second. */
+  speed: SharedValue<number>
+}
+
+/** One card standing on the ring, placed in the ring's 3D space by a single matrix. */
+function RingCard({
+  index,
+  ring,
+  motion,
+  stepsFromFront,
+  children,
+}: {
+  index: number
+  ring: RingGeometry
+  motion: RingMotion
+  /** Whole steps round the ring from the front card; decides stacking and which cards take touches. */
+  stepsFromFront: number
+  children: ReactNode
+}) {
+  const { step, radius, perspective, cardWidth } = ring
+
+  // Every card shares one camera: the card is pushed out to the ring's radius, turned round the ring's
+  // centre, tipped toward the camera, leaned, then projected. iOS keeps sibling views with 3D transforms
+  // in one shared space, so true positions let it order the cards itself, without them cutting through
+  // each other the way separately-turned cards do.
+  // Android has no shared 3D space and paints in stacking order: nearer the front goes on top. Two
+  // cards only swap order when they are mirror images across the front, where they do not touch.
+  const ref = useViewDriver((view) => {
+    const rush = Math.min(Math.max(motion.speed.get() / FULL_SPEED, -1), 1)
+    if (Platform.OS === 'android') setZ(view, ring.count - stepsFromFront)
+    setMatrix(
+      view,
+      ringCardMatrix(
+        index * step + motion.spin.get(),
+        motion.tilt.get(),
+        REST_ROLL + rush * MAX_LEAN,
+        // A spinning ring swings its cards outward.
+        radius * (1 + Math.abs(rush) * SPREAD),
+        perspective,
+      ),
+    )
+  })
+
+  // Cards on the far side are seen from the inside, darker the further round they are.
+  const dimRef = useViewDriver((view) => {
+    view.opacity = interpolate(Math.cos(index * step + motion.spin.get()), [-1, 1], [BACK_DIM, 0], Extrapolation.CLAMP)
+  })
+
+  return (
+    <View isUserInteractionEnabled={stepsFromFront <= 1} layout={cardSlotLayout} ref={ref}>
+      {children}
+      <View
+        isUserInteractionEnabled={false}
+        layout={dimLayerLayout}
+        ref={dimRef}
+        style={{ background: CanvasColors.fog, cornerRadius: (CARD_RADIUS * cardWidth) / CARD_DESIGN_WIDTH }}
+      />
+    </View>
+  )
+}
+
+/** A bare card face; the whole card is the press target. */
+function CardPage({
+  id,
+  width,
+  live,
+  front,
+  onPress,
+}: {
+  id: string
+  width: number
+  /** Only the front card and its neighbours animate; the rest of the ring holds still. */
+  live: boolean
+  /** Only the front card opens; it hides while the card screen draws it. */
+  front: boolean
+  onPress: () => void
+}) {
+  const card = useCard(id)
+  const coverRef = useViewDriver((view) => {
+    view.opacity = front && cardCovered.get() ? 0 : 1
+  })
+
+  // A card deleted while its page is still mounted.
+  if (!card) {
+    return <View layout={{ width }} />
+  }
+
+  return (
+    <View layout={{ width }}>
+      <View ref={coverRef}>
+        <CardFace card={card} live={live} showSlot={false} width={width} />
+      </View>
+      <TactilePressable layout={overlayLayout} onPress={onPress}>
+        <View layout={{ width, height: width / CARD_ASPECT }} />
+      </TactilePressable>
+    </View>
+  )
+}
+
+export function HomeScreen() {
+  const { t } = useTranslation('screens')
+  const order = useCardsStore((state) => state.order)
+  const { width, height } = useWindowSize()
+  const insets = useSafeAreaInsets()
+  const reduceMotion = useReducedMotion()
+  const focused = useScreenFocused()
+  useStatusBar('light')
+
+  const count = order.length
+  const ring = ringGeometry(count, width, height - insets.top - insets.bottom - CHROME_HEIGHT)
+  const { step, radius, cardWidth } = ring
+
+  const spin = useSharedValue(0)
+  const tilt = useSharedValue(REST_TILT)
+  const speed = useSharedValue(0)
+  const lastSpin = useSharedValue(0)
+  const float = useSharedValue(0.5)
+  const dragStart = useSharedValue(0)
+  const tiltStart = useSharedValue(REST_TILT)
+  const flick = useSharedValue(0)
+  /** Milliseconds since the last touch, whether a finger is down, and how far into its idle show the ring is (0 to 1). */
+  const quiet = useSharedValue(0)
+  const held = useSharedValue(false)
+  const idle = useSharedValue(0)
+  /** Where the ring and the camera stood when the idle show began. */
+  const idleSpin = useSharedValue(0)
+  const idleTilt = useSharedValue(REST_TILT)
+  const motion: RingMotion = { spin, tilt, speed }
+
+  /** Front index and card count the ring was last turned for. */
+  const shownRef = useRef({ index: 0, count })
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const rootRef = useRef<ViewRef | null>(null)
+  const stageRef = useRef<ViewSpec | null>(null)
+
+  const selected = selectedId && order.includes(selectedId) ? selectedId : (order[0] ?? null)
+  const selectedIndex = selected ? order.indexOf(selected) : -1
+  const selectedCard = useCard(selected ?? '')
+
+  // Selection changed without a drag (new card, deleted card): put that card at the front.
+  useEffect(() => {
+    const shown = shownRef.current
+    if (selectedIndex < 0 || (shown.index === selectedIndex && shown.count === count)) {
+      return
+    }
+
+    shownRef.current = { index: selectedIndex, count }
+    spin.set(-selectedIndex * step)
+    // A jump is not a spin: keep it out of the measured speed.
+    lastSpin.set(-selectedIndex * step)
+    // The idle turn would carry the ring off again.
+    quiet.set(0)
+  }, [selectedIndex, count, step, spin, lastSpin, quiet])
+
+  // Left alone, the ring turns slowly by itself and the camera breathes; any touch takes it back.
+  // Then measures how fast the ring is turning, whatever is turning it: the finger, a glide, a spring or the idle turn.
+  const ringClock = useFrameCallback((frame) => {
+    const elapsed = frame.timeSincePreviousFrame
+    if (elapsed) {
+      const before = quiet.get()
+      const waited = held.get() ? 0 : before + elapsed
+      quiet.set(waited)
+      const since = waited - IDLE_DELAY_MS
+      if (since > 0) {
+        if (before <= IDLE_DELAY_MS) {
+          idleSpin.set(spin.get())
+          idleTilt.set(tilt.get())
+        }
+        const ramp = Math.min(since / IDLE_RAMP_MS, 1)
+        const eased = ramp * ramp * (3 - 2 * ramp)
+        const seconds = since / 1000
+        const rampSeconds = IDLE_RAMP_MS / 1000
+        idle.set(eased)
+        if (count > 1) {
+          // Speed follows `eased`; this is its integral, so the ring starts from rest without a jolt.
+          const turned = ramp < 1 ? rampSeconds * (ramp ** 3 - ramp ** 4 / 2) : seconds - rampSeconds / 2
+          spin.set(idleSpin.get() - IDLE_SPEED * turned)
+        } else {
+          spin.set(idleSpin.get() + IDLE_SWAY * eased * Math.sin((seconds * TURN) / IDLE_SWAY_SECONDS))
+        }
+        // The breath stays inside the camera's limits, so a touch never finds it out of range.
+        const from = idleTilt.get()
+        const centre = Math.min(Math.max(from, MIN_TILT + IDLE_BREATH), MAX_TILT - IDLE_BREATH)
+        tilt.set(
+          from + (centre - from) * eased + IDLE_BREATH * eased * Math.sin((seconds * TURN) / IDLE_BREATH_SECONDS),
+        )
+      } else if (idle.get() > 0) {
+        idle.set(Math.max(idle.get() - elapsed / IDLE_FADE_MS, 0))
+      }
+    }
+    const now = spin.get()
+    if (elapsed) {
+      const measured = ((now - lastSpin.get()) / elapsed) * 1000
+      const next = speed.get() + (measured - speed.get()) * Math.min(elapsed / SPEED_SMOOTHING_MS, 1)
+      const settled = Math.abs(next) < 0.001 ? 0 : next
+      if (settled !== speed.get()) {
+        speed.set(settled)
+      }
+    }
+    lastSpin.set(now)
+  }, false)
+
+  // The ring as the backdrop sees it: the same lean and spread the cards take.
+  const pose = useDerivedValue((): RingPose => {
+    const rush = Math.min(Math.max(speed.get() / FULL_SPEED, -1), 1)
+    return {
+      spin: spin.get(),
+      tilt: tilt.get(),
+      roll: REST_ROLL + rush * MAX_LEAN,
+      rush,
+      radius: radius * (1 + Math.abs(rush) * SPREAD),
+    }
+  })
+
+  // Lean, spread and the idle turn are motion: off when the screen is hidden or under Reduce Motion.
+  useEffect(() => {
+    const active = focused && !reduceMotion
+    ringClock.setActive(active)
+    // Coming back to the screen counts as a touch.
+    quiet.set(0)
+    if (!active) {
+      speed.set(0)
+      idle.set(0)
+    }
+  }, [focused, reduceMotion, ringClock, speed, quiet, idle])
+
+  // The ring hovers: a slow rise and fall, eased to rest when the screen is hidden or under Reduce Motion.
+  useEffect(() => {
+    float.set(
+      focused && !reduceMotion
+        ? withRepeat(withTiming(1, { duration: 3600, easing: Easing.inOut(Easing.sin) }), -1, true)
+        : withTiming(0.5, { duration: 400 }),
+    )
+  }, [focused, reduceMotion, float])
+
+  // Runs for drags and for programmatic turns; the ref check makes the latter a no-op.
+  // Cards passing the front during the idle turn are `silent`: nobody chose them.
+  const handleIndex = (index: number, silent: boolean) => {
+    const id = order[index]
+    if (!id || index === shownRef.current.index) {
+      return
+    }
+
+    shownRef.current = { index, count }
+    setSelectedId(id)
+    if (!silent) {
+      haptic.selection()
+    }
+  }
+
+  useAnimatedReaction(
+    () => (count > 0 ? ((Math.round(-spin.get() / step) % count) + count) % count : -1),
+    (index, previous) => {
+      if (previous !== null && index !== previous && index >= 0) {
+        handleIndex(index, quiet.get() > IDLE_DELAY_MS)
+      }
+    },
+  )
+
+  const pan = usePan({
+    enabled: focused,
+    onBegin: () => {
+      held.set(true)
+      quiet.set(0)
+      // Reading and writing back stops a running spin under the finger.
+      dragStart.set(spin.get())
+      spin.set(dragStart.get())
+      tiltStart.set(Math.min(Math.max(tilt.get(), MIN_TILT), MAX_TILT))
+      flick.set(0)
+    },
+    onUpdate: (event) => {
+      // The front of the ring follows the finger; a vertical drag raises or lowers the camera.
+      spin.set(dragStart.get() + event.translationX / radius)
+      const wanted = tiltStart.get() + event.translationY * TILT_PER_POINT
+      const within = Math.min(Math.max(wanted, MIN_TILT), MAX_TILT)
+      // Past a limit the camera gives less and less, never more than TILT_GIVE.
+      const over = reduceMotion ? 0 : wanted - within
+      tilt.set(within + (over * TILT_GIVE) / (TILT_GIVE + Math.abs(over)))
+      flick.set(event.velocityX)
+    },
+    onFinalize: () => {
+      held.set(false)
+      const turn = flick.get() / radius
+      const target = Math.round((spin.get() + turn * FLICK_SECONDS) / step) * step
+      const travel = target - spin.get()
+      if (Math.abs(turn * FLICK_SECONDS) >= step) {
+        // A hard flick glides to its card, leaving at the finger's speed and slowing all the way.
+        const duration = ((GLIDE_SLOPE * travel) / turn) * 1000
+        spin.set(withTiming(target, { duration, easing: Easing.out(Easing.exp) }))
+      } else {
+        spin.set(withSpring(target, { ...Springs.drift, velocity: turn }))
+      }
+      tilt.set(withSpring(Math.min(Math.max(tilt.get(), MIN_TILT), MAX_TILT), Springs.drift))
+    },
+  })
+  const gestures = useGestures(pan)
+
+  const lift = useDerivedValue(() => (float.get() - 0.5) * 10)
+  const frontAngle = useDerivedValue(() => selectedIndex * step + spin.get())
+  const floatRef = useViewDriver((view) => setTransform2D(view, { translateY: lift.get() }))
+  const stageViewRef = useMemo(() => mergeRefs<ViewSpec>(stageRef, floatRef, gestures.ref), [floatRef, gestures.ref])
+
+  // The front card opens; a neighbour comes round to the front by the short way.
+  const handleCardPress = (id: string, index: number) => {
+    if (index === selectedIndex) {
+      const stage = stageRef.current?.getFrame()
+      const root = rootRef.current?.getFrameInWindow()
+      if (stage && root) {
+        // Tells the card screen where the card stands, so it can lift it out of the ring.
+        cardOrigin.current = {
+          cx: root.x + stage.x + stage.width / 2,
+          cy: root.y + stage.y + (stage.height - STAGE_PAD) / 2,
+          lift,
+          angle: frontAngle,
+          tilt,
+          width: cardWidth,
+          roll: REST_ROLL,
+          reach: radius,
+          perspective: ring.perspective,
+        }
+      }
+      openShow(id)
+      return
+    }
+
+    quiet.set(0)
+    const current = spin.get()
+    const target = -index * step
+    spin.set(withSpring(target + Math.round((current - target) / TURN) * TURN, Springs.drift))
+  }
+
+  const handleNew = () => {
+    const id = useCardsStore.getState().createCard()
+    setSelectedId(id)
+    // A new card has nothing to show yet: it opens in the editor.
+    openEditor(id)
+  }
+
+  return (
+    <Box background="canvasBackground" flex={1} ref={rootRef}>
+      <RingStage
+        centerY={(height + insets.top - insets.bottom) / 2}
+        drop={cardWidth / CARD_ASPECT / 2}
+        idle={idle}
+        pose={pose}
+        preset={selectedCard?.style.preset ?? null}
+        uri={selectedCard?.style.backgroundUri ?? selectedCard?.info.photoUri ?? null}
+      />
+      <Box flex={1} layout={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        {count === 0 ? (
+          <Box flex={1} justify="center" paddingX={6}>
+            <EmptyState
+              action={{ label: t('home.newCard'), onPress: handleNew }}
+              message={t('home.empty')}
+              title={t('home.title')}
+            />
+          </Box>
+        ) : (
+          <>
+            <Box align="center" direction="row" justify="flex-end" layout={{ height: 56 }} paddingX={6}>
+              <IconButton onPress={handleNew}>
+                <Icon color={CanvasColors.text} name="plus" size={20} />
+              </IconButton>
+            </Box>
+
+            {/* Dragging anywhere below the header spins the ring and moves the camera. */}
+            <View gestureRecognizers={gestures.gestureRecognizers} layout={stageLayout} ref={stageViewRef}>
+              <View layout={{ width: cardWidth, height: cardWidth / CARD_ASPECT }}>
+                {order.map((id, index) => {
+                  const away = Math.abs(index - selectedIndex)
+                  const steps = Math.min(away, count - away)
+
+                  return (
+                    <RingCard index={index} key={id} motion={motion} ring={ring} stepsFromFront={steps}>
+                      <CardPage
+                        front={index === selectedIndex}
+                        id={id}
+                        live={steps <= 1}
+                        onPress={() => handleCardPress(id, index)}
+                        width={cardWidth}
+                      />
+                    </RingCard>
+                  )
+                })}
+              </View>
+            </View>
+          </>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
+// Bottom padding matches the header so the ring sits in the middle of the screen.
+const STAGE_PAD = 56
+const stageLayout = { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: STAGE_PAD } as const
+const cardSlotLayout = { position: 'absolute', top: 0, left: 0 } as const
+const overlayLayout = { position: 'absolute', top: 0, left: 0 } as const
+const dimLayerLayout = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const
