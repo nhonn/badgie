@@ -35,6 +35,7 @@ import { openEditor, openShow } from '../../navigation/overlays'
 import { useCard, useCardsStore } from '../../stores/cards'
 import { CanvasColors } from '../../theme/constants/colors'
 import { Springs } from '../../theme/constants/motion'
+import { useTheme } from '../../theme/hooks/useTheme'
 import { Box, mergeRefs } from '../../ui'
 import { haptic } from '../../utils/haptics'
 import { RingStage, type RingPose } from './ring-stage'
@@ -76,39 +77,88 @@ const IDLE_RAMP_MS = 4000
 const IDLE_FADE_MS = 600
 /** Radians a second the idle ring turns: a full turn in about a minute. */
 const IDLE_SPEED = 0.1
-/** A lone card cannot go round without showing its back; it sways this far each way instead. */
-const IDLE_SWAY = (24 * Math.PI) / 180
-const IDLE_SWAY_SECONDS = 13
+/** Fewer cards than this cannot enclose a circle; they stand in a row and swipe sideways instead. */
+const RING_MIN_CARDS = 3
+/** Carousel card width relative to the screen, and spacing between card centres relative to the card. */
+const CAROUSEL_WIDTH = 0.62
+const CAROUSEL_GAP = 1.08
+/** A carousel neighbour turns this far toward the middle, steps back by this share of the perspective, and dims this much. */
+const CAROUSEL_TURN = (14 * Math.PI) / 180
+const CAROUSEL_DEPTH = 0.12
+const CAROUSEL_DIM = 0.4
+/** The most a drag can pull the carousel past its first or last card, in cards; it springs back on release. */
+const CAROUSEL_GIVE = 0.3
 /** The idle camera rises and falls this far, more slowly than the ring hovers. */
 const IDLE_BREATH = (3 * Math.PI) / 180
 const IDLE_BREATH_SECONDS = 19
 
 interface RingGeometry {
   count: number
-  /** Angle between neighbouring cards; the cards always close the circle. */
+  /** Too few cards for a ring: they stand in a row. */
+  carousel: boolean
+  /** Angle between neighbouring cards; the cards always close the circle. In a carousel, one step of `spin` moves one card. */
   step: number
   radius: number
   cardWidth: number
+  /** Distance between carousel card centres; 0 on a ring. */
+  pitch: number
+  /** Points a finger travels per radian of `spin`, so the front card follows it. */
+  travel: number
   perspective: number
 }
 
 function ringGeometry(count: number, screenWidth: number, availableHeight: number): RingGeometry {
-  const halfStepTan = Math.tan(Math.PI / Math.max(count, 3))
+  const perspective = screenWidth * 2.4
+  if (count < RING_MIN_CARDS) {
+    // A flat row is about 1.25 card heights tall at full tilt; neighbours peek in from the edges.
+    const cardWidth = Math.round(
+      Math.max(Math.min(screenWidth * CAROUSEL_WIDTH, (availableHeight / 1.25) * CARD_ASPECT), 64),
+    )
+    const pitch = cardWidth * CAROUSEL_GAP
+    const step = TURN / Math.max(count, 1)
+    return { count, carousel: true, step, radius: cardWidth * 0.9, cardWidth, pitch, travel: pitch / step, perspective }
+  }
+
+  const halfStepTan = Math.tan(Math.PI / count)
   // Cards are large enough that the ring runs past the screen edges; large wallets get narrower cards down to a floor.
   const byWidth = Math.min(Math.max(1.2 * screenWidth * halfStepTan, screenWidth * 0.36), screenWidth * 0.46)
   // The tilted ring is about 1.4 card heights tall at rest.
   const byHeight = (availableHeight / 1.4) * CARD_ASPECT
   const cardWidth = Math.round(Math.max(Math.min(byWidth, byHeight), 64))
-  // One or two cards cannot enclose a circle; give them a small orbit instead.
+  // Small rings get a floor on their orbit so the cards do not crowd the centre.
   const radius = Math.max((cardWidth / 2 / halfStepTan) * RING_GAP, cardWidth * 0.9)
 
   return {
     count,
-    step: TURN / Math.max(count, 1),
+    carousel: false,
+    step: TURN / count,
     radius,
     cardWidth,
-    perspective: Math.max(screenWidth * 2.4, radius * 4),
+    pitch: 0,
+    travel: radius,
+    perspective: Math.max(perspective, radius * 4),
   }
+}
+
+/** Turn of a carousel card `offset` cards from the middle: neighbours face in toward it. */
+function carouselTurn(offset: number) {
+  return -Math.min(Math.max(offset, -1), 1) * CAROUSEL_TURN
+}
+
+/**
+ * Places a carousel card `offset` cards from the middle: turned in, stepped back, and slid along the
+ * leaning row, under the same camera as the ring.
+ */
+function carouselCardMatrix(offset: number, tilt: number, roll: number, pitch: number, perspective: number) {
+  const m = ringCardMatrix(carouselTurn(offset), tilt, roll, 0, perspective)
+  const x = offset * pitch
+  const depth = Math.min(Math.abs(offset), 1) * CAROUSEL_DEPTH * perspective
+  // The row runs along the card's own x axis at the front, which only the lean moves on screen.
+  m[12] = x * Math.cos(roll)
+  m[13] = x * Math.sin(roll)
+  m[14] = -depth
+  m[15] = 1 + depth / perspective
+  return m
 }
 
 interface RingMotion {
@@ -125,6 +175,7 @@ function RingCard({
   ring,
   motion,
   stepsFromFront,
+  fog,
   children,
 }: {
   index: number
@@ -133,8 +184,10 @@ function RingCard({
   /** Whole steps round the ring from the front card; decides stacking and which cards take touches. */
   stepsFromFront: number
   children: ReactNode
+  /** What the far side of the ring sinks into. */
+  fog: string
 }) {
-  const { step, radius, perspective, cardWidth } = ring
+  const { step, radius, perspective, cardWidth, pitch } = ring
 
   // Every card shares one camera: the card is pushed out to the ring's radius, turned round the ring's
   // centre, tipped toward the camera, leaned, then projected. iOS keeps sibling views with 3D transforms
@@ -144,23 +197,24 @@ function RingCard({
   // cards only swap order when they are mirror images across the front, where they do not touch.
   const ref = useViewDriver((view) => {
     const rush = Math.min(Math.max(motion.speed.get() / FULL_SPEED, -1), 1)
+    const roll = REST_ROLL + rush * MAX_LEAN
+    // A moving ring or row swings its cards outward.
+    const spread = 1 + Math.abs(rush) * SPREAD
     if (Platform.OS === 'android') setZ(view, ring.count - stepsFromFront)
     setMatrix(
       view,
-      ringCardMatrix(
-        index * step + motion.spin.get(),
-        motion.tilt.get(),
-        REST_ROLL + rush * MAX_LEAN,
-        // A spinning ring swings its cards outward.
-        radius * (1 + Math.abs(rush) * SPREAD),
-        perspective,
-      ),
+      ring.carousel
+        ? carouselCardMatrix((index * step + motion.spin.get()) / step, motion.tilt.get(), roll, pitch * spread, perspective)
+        : ringCardMatrix(index * step + motion.spin.get(), motion.tilt.get(), roll, radius * spread, perspective),
     )
   })
 
-  // Cards on the far side are seen from the inside, darker the further round they are.
+  // Ring cards on the far side are seen from the inside, darker the further round they are; carousel neighbours dim a little.
   const dimRef = useViewDriver((view) => {
-    view.opacity = interpolate(Math.cos(index * step + motion.spin.get()), [-1, 1], [BACK_DIM, 0], Extrapolation.CLAMP)
+    const angle = index * step + motion.spin.get()
+    view.opacity = ring.carousel
+      ? interpolate(Math.abs(angle / step), [0, 1], [0, CAROUSEL_DIM], Extrapolation.CLAMP)
+      : interpolate(Math.cos(angle), [-1, 1], [BACK_DIM, 0], Extrapolation.CLAMP)
   })
 
   return (
@@ -170,7 +224,7 @@ function RingCard({
         isUserInteractionEnabled={false}
         layout={dimLayerLayout}
         ref={dimRef}
-        style={{ background: CanvasColors.fog, cornerRadius: (CARD_RADIUS * cardWidth) / CARD_DESIGN_WIDTH }}
+        style={{ background: fog, cornerRadius: (CARD_RADIUS * cardWidth) / CARD_DESIGN_WIDTH }}
       />
     </View>
   )
@@ -221,11 +275,16 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets()
   const reduceMotion = useReducedMotion()
   const focused = useScreenFocused()
-  useStatusBar('light')
+  const { theme, isDark } = useTheme()
+  useStatusBar('auto')
+  // Dark: a plum haze. Light: a deeper lavender, so far cards recede into the room.
+  const fog = isDark ? CanvasColors.fog : theme.colors.surface.tertiary
 
   const count = order.length
   const ring = ringGeometry(count, width, height - insets.top - insets.bottom - CHROME_HEIGHT)
-  const { step, radius, cardWidth } = ring
+  const { step, radius, cardWidth, carousel, travel } = ring
+  /** Lowest `spin` a carousel rests at: its last card in the middle. */
+  const lastSpinStop = -(count - 1) * step
 
   const spin = useSharedValue(0)
   const tilt = useSharedValue(REST_TILT)
@@ -288,12 +347,11 @@ export function HomeScreen() {
         const seconds = since / 1000
         const rampSeconds = IDLE_RAMP_MS / 1000
         idle.set(eased)
-        if (count > 1) {
+        // A carousel has no way round: it holds its card and lets the camera breathe.
+        if (!carousel) {
           // Speed follows `eased`; this is its integral, so the ring starts from rest without a jolt.
           const turned = ramp < 1 ? rampSeconds * (ramp ** 3 - ramp ** 4 / 2) : seconds - rampSeconds / 2
           spin.set(idleSpin.get() - IDLE_SPEED * turned)
-        } else {
-          spin.set(idleSpin.get() + IDLE_SWAY * eased * Math.sin((seconds * TURN) / IDLE_SWAY_SECONDS))
         }
         // The breath stays inside the camera's limits, so a touch never finds it out of range.
         const from = idleTilt.get()
@@ -366,7 +424,11 @@ export function HomeScreen() {
   }
 
   useAnimatedReaction(
-    () => (count > 0 ? ((Math.round(-spin.get() / step) % count) + count) % count : -1),
+    () => {
+      if (count === 0) return -1
+      const index = Math.round(-spin.get() / step)
+      return carousel ? Math.min(Math.max(index, 0), count - 1) : ((index % count) + count) % count
+    },
     (index, previous) => {
       if (previous !== null && index !== previous && index >= 0) {
         handleIndex(index, quiet.get() > IDLE_DELAY_MS)
@@ -386,23 +448,33 @@ export function HomeScreen() {
       flick.set(0)
     },
     onUpdate: (event) => {
-      // The front of the ring follows the finger; a vertical drag raises or lowers the camera.
-      spin.set(dragStart.get() + event.translationX / radius)
-      const wanted = tiltStart.get() + event.translationY * TILT_PER_POINT
-      const within = Math.min(Math.max(wanted, MIN_TILT), MAX_TILT)
+      // The front card follows the finger; a vertical drag raises or lowers the camera.
+      const wanted = dragStart.get() + event.translationX / travel
+      if (carousel) {
+        // Past either end the row gives less and less, never more than CAROUSEL_GIVE.
+        const within = Math.min(Math.max(wanted, lastSpinStop), 0)
+        const over = wanted - within
+        const give = CAROUSEL_GIVE * step
+        spin.set(within + (over * give) / (give + Math.abs(over)))
+      } else {
+        spin.set(wanted)
+      }
+      const wantedTilt = tiltStart.get() + event.translationY * TILT_PER_POINT
+      const within = Math.min(Math.max(wantedTilt, MIN_TILT), MAX_TILT)
       // Past a limit the camera gives less and less, never more than TILT_GIVE.
-      const over = reduceMotion ? 0 : wanted - within
+      const over = reduceMotion ? 0 : wantedTilt - within
       tilt.set(within + (over * TILT_GIVE) / (TILT_GIVE + Math.abs(over)))
       flick.set(event.velocityX)
     },
     onFinalize: () => {
       held.set(false)
-      const turn = flick.get() / radius
-      const target = Math.round((spin.get() + turn * FLICK_SECONDS) / step) * step
-      const travel = target - spin.get()
-      if (Math.abs(turn * FLICK_SECONDS) >= step) {
+      const turn = flick.get() / travel
+      const nearest = Math.round((spin.get() + turn * FLICK_SECONDS) / step) * step
+      const target = carousel ? Math.min(Math.max(nearest, lastSpinStop), 0) : nearest
+      const travelled = target - spin.get()
+      if (Math.abs(turn * FLICK_SECONDS) >= step && travelled * turn > 0) {
         // A hard flick glides to its card, leaving at the finger's speed and slowing all the way.
-        const duration = ((GLIDE_SLOPE * travel) / turn) * 1000
+        const duration = ((GLIDE_SLOPE * travelled) / turn) * 1000
         spin.set(withTiming(target, { duration, easing: Easing.out(Easing.exp) }))
       } else {
         spin.set(withSpring(target, { ...Springs.drift, velocity: turn }))
@@ -413,7 +485,11 @@ export function HomeScreen() {
   const gestures = useGestures(pan)
 
   const lift = useDerivedValue(() => (float.get() - 0.5) * 10)
-  const frontAngle = useDerivedValue(() => selectedIndex * step + spin.get())
+  // What the card screen lifts the front card from: its turn round the ring, or its turn in the row.
+  const frontAngle = useDerivedValue(() => {
+    const angle = selectedIndex * step + spin.get()
+    return carousel ? carouselTurn(angle / step) : angle
+  })
   const floatRef = useViewDriver((view) => setTransform2D(view, { translateY: lift.get() }))
   const stageViewRef = useMemo(() => mergeRefs<ViewSpec>(stageRef, floatRef, gestures.ref), [floatRef, gestures.ref])
 
@@ -432,7 +508,7 @@ export function HomeScreen() {
           tilt,
           width: cardWidth,
           roll: REST_ROLL,
-          reach: radius,
+          reach: carousel ? 0 : radius,
           perspective: ring.perspective,
         }
       }
@@ -443,7 +519,7 @@ export function HomeScreen() {
     quiet.set(0)
     const current = spin.get()
     const target = -index * step
-    spin.set(withSpring(target + Math.round((current - target) / TURN) * TURN, Springs.drift))
+    spin.set(withSpring(carousel ? target : target + Math.round((current - target) / TURN) * TURN, Springs.drift))
   }
 
   const handleNew = () => {
@@ -454,7 +530,7 @@ export function HomeScreen() {
   }
 
   return (
-    <Box background="canvasBackground" flex={1} ref={rootRef}>
+    <Box background="backgroundPrimary" flex={1} ref={rootRef}>
       <RingStage
         centerY={(height + insets.top - insets.bottom) / 2}
         drop={cardWidth / CARD_ASPECT / 2}
@@ -470,17 +546,18 @@ export function HomeScreen() {
               action={{ label: t('home.newCard'), onPress: handleNew }}
               message={t('home.empty')}
               title={t('home.title')}
+              tone="themed"
             />
           </Box>
         ) : (
           <>
             <Box align="center" direction="row" justify="flex-end" layout={{ height: 56 }} paddingX={6}>
               <IconButton onPress={handleNew}>
-                <Icon color={CanvasColors.text} name="plus" size={20} />
+                <Icon color={theme.colors.text.primary} name="plus" size={20} />
               </IconButton>
             </Box>
 
-            {/* Dragging anywhere below the header spins the ring and moves the camera. */}
+            {/* Dragging anywhere below the header turns the ring or slides the row, and moves the camera. */}
             <View gestureRecognizers={gestures.gestureRecognizers} layout={stageLayout} ref={stageViewRef}>
               <View layout={{ width: cardWidth, height: cardWidth / CARD_ASPECT }}>
                 {order.map((id, index) => {
@@ -488,7 +565,7 @@ export function HomeScreen() {
                   const steps = Math.min(away, count - away)
 
                   return (
-                    <RingCard index={index} key={id} motion={motion} ring={ring} stepsFromFront={steps}>
+                    <RingCard fog={fog} index={index} key={id} motion={motion} ring={ring} stepsFromFront={steps}>
                       <CardPage
                         front={index === selectedIndex}
                         id={id}
