@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { StyleSheet } from 'unistyles'
 
 import { ChromeSurface } from '../../components/common/chrome-surface'
 import { Heading } from '../../components/common/heading'
@@ -34,7 +35,7 @@ export function ProCard({
           borderColor="borderChrome"
           borderWidth={1}
           justify="center"
-          layout={{ height: 40, width: 40 }}
+          style={styles.icon}
           radius="lg"
         >
           <SymbolIcon color={theme.colors.text.primary} name={premium ? activeIcon : icon} size={20} />
@@ -59,16 +60,22 @@ export function ProCard({
         <Heading size="title" tone="themed">
           {t('settings.proTitle')}
         </Heading>
-        <Text color="textSecondary" layout={{ maxWidth: 280 }}>
+        <Text color="textSecondary" style={styles.subtitle}>
           {t(premium ? 'settings.proSubtitleActive' : 'settings.proSubtitleFree')}
         </Text>
       </Box>
 
       {premium ? null : (
-        <Box layout={{ alignSelf: 'flex-start' }}>
+        <Box style={styles.upgrade}>
           <PillButton label={t('settings.proUpgrade')} onPress={onUpgrade} variant="primary" />
         </Box>
       )}
     </ChromeSurface>
   )
 }
+
+const styles = StyleSheet.create({
+  icon: { height: 40, width: 40 },
+  subtitle: { maxWidth: 280 },
+  upgrade: { alignSelf: 'flex-start' },
+})

@@ -60,31 +60,3 @@ export async function deleteCardPhoto(uri: string | null): Promise<void> {
     logger.error('Failed to delete card photo:', error)
   }
 }
-
-export interface UnusedPhotosInfo {
-  count: number
-  bytes: number
-  uris: string[]
-}
-
-export async function getUnusedCardPhotosInfo(referencedUris: ReadonlySet<string>): Promise<UnusedPhotosInfo> {
-  try {
-    const base = cardsDirectoryUri()
-    const uris = Files.list(cardsDirectory())
-      .map((entry) => `${base}${entry}`)
-      .filter((uri) => !referencedUris.has(uri))
-    const bytes = uris.reduce((total, uri) => total + Files.size(pathOf(uri)), 0)
-    return { count: uris.length, bytes, uris }
-  } catch (error) {
-    logger.error('Failed to inspect unused card photos:', error)
-    return { count: 0, bytes: 0, uris: [] }
-  }
-}
-
-export async function pruneUnusedCardPhotos(
-  referencedUris: ReadonlySet<string>,
-): Promise<{ count: number; bytes: number }> {
-  const unused = await getUnusedCardPhotosInfo(referencedUris)
-  await Promise.all(unused.uris.map((uri) => deleteCardPhoto(uri)))
-  return { count: unused.count, bytes: unused.bytes }
-}

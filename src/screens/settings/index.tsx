@@ -5,22 +5,18 @@ import { hasActiveEntitlement } from 'app-purchases'
 import { Spinner } from 'app-viewfx'
 import { Linking, Platform } from 'nitro-ui-core'
 import { useNavigation } from 'nitro-ui-navigation'
-import { ScrollView, ScrollViewContent } from 'nitro-ui-renderer'
-import { purgeCaches } from 'nitro-ui-tgfx'
+import { ScrollView, ScrollViewContent, StyleSheet } from 'unistyles'
 
 import buildIcon from '../../assets/icons/material/build.svg'
 import checkCircleIcon from '../../assets/icons/material/check_circle.svg'
 import chevronRightIcon from '../../assets/icons/material/chevron_right.svg'
 import descriptionIcon from '../../assets/icons/material/description.svg'
-import lightModeIcon from '../../assets/icons/material/light_mode.svg'
 import mailIcon from '../../assets/icons/material/mail.svg'
 import mobileVibrateIcon from '../../assets/icons/material/mobile_vibrate.svg'
 import openInNewIcon from '../../assets/icons/material/open_in_new.svg'
-import photoLibraryIcon from '../../assets/icons/material/photo_library.svg'
 import policyIcon from '../../assets/icons/material/policy.svg'
 import refreshIcon from '../../assets/icons/material/refresh.svg'
 import rotation3dIcon from '../../assets/icons/material/rotation_3d.svg'
-import boltIcon from '../../assets/icons/material/bolt.svg'
 import translateIcon from '../../assets/icons/material/translate.svg'
 import visibilityIcon from '../../assets/icons/material/visibility.svg'
 import workspacePremiumIcon from '../../assets/icons/material/workspace_premium.svg'
@@ -31,13 +27,11 @@ import { SymbolIcon, symbol } from '../../components/common/symbol-icon'
 import { Toast } from '../../components/common/toast'
 import { Layout } from '../../components/layouts'
 import { getDeviceLanguage, getLanguageNativeName } from '../../i18n'
-import { cardsStore, useCardsStore } from '../../stores/cards'
 import { useSettingsStore } from '../../stores/settings'
+import { setThemeConfig, useThemePrefs } from '../../theme'
 import { TileTints } from '../../theme/constants/colors'
 import { useTheme } from '../../theme/hooks/useTheme'
-import { useThemeStore } from '../../theme/stores/useThemeStore'
 import { Box, Text } from '../../ui'
-import { getUnusedCardPhotosInfo, pruneUnusedCardPhotos } from '../../utils/card-photo'
 import { seedTestCards } from '../../utils/dev-seed'
 import { feedbackMailto, PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '../../utils/links'
 import { logger } from '../../utils/logger'
@@ -56,11 +50,8 @@ const ICONS = {
   proActive: symbol('checkmark.seal.fill', checkCircleIcon),
   language: symbol('globe', translateIcon),
   swing: symbol('rotate.3d', rotation3dIcon),
-  brightness: symbol('sun.max.fill', lightModeIcon),
   keepAwake: symbol('eye.fill', visibilityIcon),
-  foil: symbol('wand.and.stars', boltIcon),
   haptics: symbol('hand.tap.fill', mobileVibrateIcon),
-  cache: symbol('photo.stack', photoLibraryIcon),
   feedback: symbol('envelope.fill', mailIcon),
   restore: symbol('arrow.clockwise', refreshIcon),
   privacy: symbol('hand.raised.fill', policyIcon),
@@ -71,42 +62,18 @@ const ICONS = {
 }
 
 const setAppearance = (value: AppearancePreference) => {
-  const { setConfig } = useThemeStore.getState()
   if (value === 'system') {
-    setConfig({ followSystemTheme: true })
+    setThemeConfig({ followSystemTheme: true })
   } else {
-    setConfig({ followSystemTheme: false, defaultMode: value })
+    setThemeConfig({ followSystemTheme: false, defaultMode: value })
   }
-}
-
-function getReferencedCardImageUris(): Set<string> {
-  const uris = new Set<string>()
-  for (const card of Object.values(cardsStore.get().byId)) {
-    if (card.info.photoUri) {
-      uris.add(card.info.photoUri)
-    }
-    if (card.style.backgroundUri) {
-      uris.add(card.style.backgroundUri)
-    }
-  }
-  return uris
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function getAppVersionInfo(): { version: string; build: string } {
   return { version: App.version || '—', build: App.buildNumber || '1' }
 }
 
-type BusyAction = 'cache' | 'restore' | 'upgrade'
+type BusyAction = 'restore' | 'upgrade'
 
 /** Runs `task` while flagged busy; lives outside the component because React Compiler cannot lower try/finally. */
 async function runBusy(setBusy: (action: BusyAction | null) => void, action: BusyAction, task: () => Promise<void>) {
@@ -134,7 +101,7 @@ function AppearanceSection({
 
   return (
     <Box gap={2}>
-      <Text color="textTertiary" layout={{ paddingHorizontal: 4 }} variant="caption" weight="semibold">
+      <Text color="textTertiary" style={styles.caption} variant="caption" weight="semibold">
         {t('settings.appearance')}
       </Text>
       <ThemePicker onSelect={setAppearance} selected={appearance} />
@@ -167,9 +134,7 @@ function AppearanceSection({
 function CardDisplaySection() {
   const { t } = useTranslation('screens')
   const swingEnabled = useSettingsStore((state) => state.swingEnabled)
-  const boostBrightness = useSettingsStore((state) => state.boostBrightnessOnShow)
   const keepAwake = useSettingsStore((state) => state.keepAwakeOnShow)
-  const foilMotionEnabled = useSettingsStore((state) => state.foilMotionEnabled)
 
   return (
     <SettingsSection footer={t('settings.cardDisplayHint')} title={t('settings.cardDisplay')}>
@@ -186,18 +151,6 @@ function CardDisplaySection() {
         }
       />
       <SettingRow
-        icon={ICONS.brightness}
-        subtitle={t('settings.boostBrightnessHint')}
-        tint={TileTints.sun}
-        title={t('settings.boostBrightness')}
-        trailing={
-          <SwitchControl
-            onValueChange={(value) => useSettingsStore.getState().setBoostBrightnessOnShow(value)}
-            value={boostBrightness}
-          />
-        }
-      />
-      <SettingRow
         icon={ICONS.keepAwake}
         subtitle={t('settings.keepAwakeHint')}
         tint={TileTints.fern}
@@ -206,61 +159,6 @@ function CardDisplaySection() {
           <SwitchControl
             onValueChange={(value) => useSettingsStore.getState().setKeepAwakeOnShow(value)}
             value={keepAwake}
-          />
-        }
-      />
-      <SettingRow
-        icon={ICONS.foil}
-        subtitle={t('settings.foilMotionHint')}
-        tint={TileTints.ember}
-        title={t('settings.foilMotion')}
-        trailing={
-          <SwitchControl
-            onValueChange={(value) => useSettingsStore.getState().setFoilMotionEnabled(value)}
-            value={foilMotionEnabled}
-          />
-        }
-      />
-    </SettingsSection>
-  )
-}
-
-function LibrarySection({
-  cardCount,
-  cacheBytes,
-  clearing,
-  onClearCache,
-}: {
-  cardCount: number
-  cacheBytes: number
-  clearing: boolean
-  onClearCache: () => void
-}) {
-  const { t } = useTranslation('screens')
-  return (
-    <SettingsSection title={t('settings.library')}>
-      <Box
-        align="center"
-        direction="row"
-        justify="space-between"
-        layout={{ paddingHorizontal: 14, paddingVertical: 12 }}
-      >
-        <Text weight="medium">{t('settings.statCards', { count: cardCount })}</Text>
-        <Text color="textTertiary" variant="label">
-          {String(cardCount)}
-        </Text>
-      </Box>
-      <SettingRow
-        icon={ICONS.cache}
-        subtitle={cacheBytes > 0 ? formatBytes(cacheBytes) : t('settings.cacheEmpty')}
-        tint={TileTints.neutral}
-        title={t('settings.cacheTitle')}
-        trailing={
-          <PillButton
-            label={t('settings.cacheClear')}
-            loading={clearing}
-            onPress={onClearCache}
-            variant="themedQuiet"
           />
         }
       />
@@ -357,15 +255,11 @@ function SupportSection({
 export function SettingsScreen() {
   const { t } = useTranslation('screens')
   const { theme } = useTheme()
-  const appearance = useThemeStore((state): AppearancePreference =>
-    state.followSystemTheme ? 'system' : state.defaultMode,
-  )
+  const appearance = useThemePrefs((prefs): AppearancePreference => (prefs.followSystemTheme ? 'system' : prefs.defaultMode))
   const language = useSettingsStore((state) => state.language)
   const premium = useSettingsStore((state) => state.premium)
-  const cardCount = useCardsStore((state) => state.order.length)
 
   const navigation = useNavigation()
-  const [cacheBytes, setCacheBytes] = useState<number>(0)
   const [busyAction, setBusyAction] = useState<BusyAction | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
@@ -380,22 +274,6 @@ export function SettingsScreen() {
   const hideToast = useCallback(() => {
     setToastMessage(null)
   }, [])
-
-  useEffect(() => {
-    let active = true
-
-    void (async () => {
-      const unused = await getUnusedCardPhotosInfo(getReferencedCardImageUris())
-      if (!active) {
-        return
-      }
-      setCacheBytes(unused.bytes)
-    })()
-
-    return () => {
-      active = false
-    }
-  }, [cardCount])
 
   const languageLabel =
     language === 'system'
@@ -413,21 +291,6 @@ export function SettingsScreen() {
     },
     [showToast],
   )
-
-  const handleClearCache = useCallback(async () => {
-    if (busyAction) {
-      return
-    }
-    await runBusy(setBusyAction, 'cache', async () => {
-      purgeCaches()
-      const pruned = await pruneUnusedCardPhotos(getReferencedCardImageUris())
-      const freedBytes = pruned.bytes
-      setCacheBytes(0)
-      showToast(
-        freedBytes > 0 ? t('settings.cacheClearedSize', { size: formatBytes(freedBytes) }) : t('settings.cacheCleared'),
-      )
-    })
-  }, [busyAction, showToast, t])
 
   const handleRestorePurchases = useCallback(async () => {
     if (busyAction) {
@@ -458,14 +321,14 @@ export function SettingsScreen() {
 
   return (
     <Layout.Canvas safeAreaEdges={['top']} tone="themed">
-      <Box justify="center" layout={{ height: 56 }}>
+      <Box justify="center" style={styles.header}>
         <Heading size="display" tone="themed">
           {t('settings.title')}
         </Heading>
       </Box>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
-        <ScrollViewContent layout={contentLayout}>
+        <ScrollViewContent style={styles.content}>
           {showProSection ? (
             <ProCard
               activeIcon={ICONS.proActive}
@@ -484,13 +347,6 @@ export function SettingsScreen() {
 
           <CardDisplaySection />
 
-          <LibrarySection
-            cacheBytes={cacheBytes}
-            cardCount={cardCount}
-            clearing={busyAction === 'cache'}
-            onClearCache={() => void handleClearCache()}
-          />
-
           {__DEV__ ? <DeveloperSection onSeeded={(count) => showToast(t('settings.devSeeded', { count }))} /> : null}
 
           <SupportSection
@@ -503,7 +359,7 @@ export function SettingsScreen() {
             version={version}
           />
 
-          <Text color="textTertiary" layout={{ paddingTop: 4 }} variant="caption">
+          <Text color="textTertiary" style={styles.version} variant="caption">
             {t('settings.appVersion', { version, build })}
           </Text>
         </ScrollViewContent>
@@ -514,4 +370,9 @@ export function SettingsScreen() {
   )
 }
 
-const contentLayout = { paddingTop: 4, paddingBottom: 32, gap: 24 } as const
+const styles = StyleSheet.create({
+  header: { height: 56 },
+  content: { paddingTop: 4, paddingBottom: 32, gap: 24 },
+  caption: { paddingHorizontal: 4 },
+  version: { paddingTop: 4, alignSelf: 'center' },
+})

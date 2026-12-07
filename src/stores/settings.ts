@@ -14,9 +14,7 @@ export interface PersistentSettings {
   dateFormat: ValidDateFormat
   textSizePreference: TextSizePreference
   swingEnabled: boolean
-  boostBrightnessOnShow: boolean
   keepAwakeOnShow: boolean
-  foilMotionEnabled: boolean
   hapticsEnabled: boolean
 }
 
@@ -27,9 +25,7 @@ export interface SettingsActions {
   setDateFormat: (format: ValidDateFormat) => void
   setTextSizePreference: (preference: TextSizePreference) => void
   setSwingEnabled: (enabled: boolean) => void
-  setBoostBrightnessOnShow: (enabled: boolean) => void
   setKeepAwakeOnShow: (enabled: boolean) => void
-  setFoilMotionEnabled: (enabled: boolean) => void
   setHapticsEnabled: (enabled: boolean) => void
 }
 
@@ -47,9 +43,7 @@ const defaultPersistentSettings: PersistentSettings = {
   dateFormat: 'DD/MM/YYYY',
   textSizePreference: 'default',
   swingEnabled: true,
-  boostBrightnessOnShow: true,
   keepAwakeOnShow: true,
-  foilMotionEnabled: true,
   hapticsEnabled: true,
 }
 
@@ -80,9 +74,7 @@ const settingsActions: SettingsActions = {
   setDateFormat: (dateFormat) => update({ dateFormat }),
   setTextSizePreference: (textSizePreference) => update({ textSizePreference }),
   setSwingEnabled: (swingEnabled) => update({ swingEnabled }),
-  setBoostBrightnessOnShow: (boostBrightnessOnShow) => update({ boostBrightnessOnShow }),
   setKeepAwakeOnShow: (keepAwakeOnShow) => update({ keepAwakeOnShow }),
-  setFoilMotionEnabled: (foilMotionEnabled) => update({ foilMotionEnabled }),
   setHapticsEnabled: (hapticsEnabled) => update({ hapticsEnabled }),
 }
 

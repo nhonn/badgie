@@ -1,24 +1,20 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigation } from 'nitro-ui-navigation'
-import { ScrollView, ScrollViewContent, View } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, StyleSheet, View } from 'unistyles'
 
 import { Heading } from '../../components/common/heading'
 import { PillButton } from '../../components/common/pill-button'
 import { TactilePressable } from '../../components/common/tactile-pressable'
 import { getDeviceLanguage, getLanguageNativeName, LANGUAGE_OPTIONS, type LanguagePreference } from '../../i18n'
 import { useSettingsStore } from '../../stores/settings'
-import { useTheme } from '../../theme/hooks/useTheme'
 import { Box, Text } from '../../ui'
 
 /** A check drawn as the bottom and right edges of a box turned 45°: the renderer has no per-side borders. */
-function CheckMark({ color }: { color: string }) {
+function CheckMark() {
   return (
-    <View layout={{ width: 8, height: 14, marginTop: -3 }} style={{ rotate: 45 }}>
-      <View layout={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 2.5 }} style={{ background: color }} />
-      <View
-        layout={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2.5 }}
-        style={{ background: color }}
-      />
+    <View style={styles.check}>
+      <View style={styles.checkStem} />
+      <View style={styles.checkFoot} />
     </View>
   )
 }
@@ -34,7 +30,6 @@ function LanguageOption({
   subtitle?: string
   onPress: () => void
 }) {
-  const { theme } = useTheme()
   return (
     <TactilePressable onPress={onPress}>
       <Box
@@ -42,20 +37,20 @@ function LanguageOption({
         background={active ? 'surfaceTertiary' : undefined}
         direction="row"
         justify="space-between"
-        layout={{ minHeight: 48 }}
+        style={styles.option}
         paddingX={4}
         paddingY={3}
         radius="lg"
       >
-        <Box flex={1} layout={{ paddingRight: 12 }}>
+        <Box flex={1} style={styles.optionText}>
           <Text weight="medium">{title}</Text>
           {subtitle ? (
-            <Text color="textTertiary" layout={{ marginTop: 2 }} variant="caption">
+            <Text color="textTertiary" style={styles.subtitle} variant="caption">
               {subtitle}
             </Text>
           ) : null}
         </Box>
-        {active ? <CheckMark color={theme.colors.text.accent} /> : null}
+        {active ? <CheckMark /> : null}
       </Box>
     </TactilePressable>
   )
@@ -76,8 +71,8 @@ export function LanguageSheetScreen() {
   }
 
   return (
-    <Box background="backgroundPrimary" flex={1} layout={{ paddingTop: 8 }}>
-      <Box align="center" direction="row" justify="space-between" layout={{ marginBottom: 12 }} paddingX={6}>
+    <Box background="backgroundPrimary" flex={1} style={styles.root}>
+      <Box align="center" direction="row" justify="space-between" paddingX={6} style={styles.header}>
         <Heading size="title" tone="themed">
           {t('settings.languageSheetTitle')}
         </Heading>
@@ -86,7 +81,7 @@ export function LanguageSheetScreen() {
 
       <ScrollView>
         <ScrollViewContent>
-          <Box gap={2} layout={{ paddingHorizontal: 24, paddingBottom: 32 }}>
+          <Box gap={2} style={styles.list}>
             <LanguageOption
               active={selected === 'system'}
               onPress={() => choose('system')}
@@ -108,3 +103,15 @@ export function LanguageSheetScreen() {
     </Box>
   )
 }
+
+const styles = StyleSheet.create((theme) => ({
+  check: { width: 8, height: 14, marginTop: -3, rotate: 45 },
+  checkStem: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 2.5, background: theme.colors.text.accent },
+  checkFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2.5, background: theme.colors.text.accent },
+  option: { minHeight: 48 },
+  optionText: { paddingRight: 12 },
+  subtitle: { marginTop: 2 },
+  root: { paddingTop: 8 },
+  header: { marginBottom: 12 },
+  list: { paddingHorizontal: 24, paddingBottom: 32 },
+}))

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { View } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { ChromeSurface } from '../../components/common/chrome-surface'
 import { TactilePressable } from '../../components/common/tactile-pressable'
@@ -21,7 +21,6 @@ const THEME_OPTIONS: readonly ThemeOption[] = [
   { value: 'dark', labelKey: 'settings.themeDark', hintKey: 'settings.themeDarkHint' },
 ]
 
-const optionLayout = { flex: 1 } as const
 const PREVIEW = {
   light: {
     background: lightColorScheme.background.primary,
@@ -39,22 +38,16 @@ const PREVIEW = {
 function Preview({ dark }: { dark: boolean }) {
   const colors = dark ? PREVIEW.dark : PREVIEW.light
   return (
-    <View layout={{ flex: 1, padding: 8 }} style={{ background: colors.background }}>
-      <View layout={{ height: 6, width: 24 }} style={{ background: colors.bar, cornerRadius: 3 }} />
-      <View layout={{ marginTop: 6, flex: 1 }} style={{ background: colors.card, cornerRadius: 4 }} />
+    <View style={styles.preview(colors.background)}>
+      <View style={styles.previewBar(colors.bar)} />
+      <View style={styles.previewCard(colors.card)} />
     </View>
   )
 }
 
 function ThemeSwatch({ mode }: { mode: AppearancePreference }) {
   return (
-    <Box
-      borderColor="borderPrimary"
-      borderWidth={1}
-      direction="row"
-      layout={{ height: 64, width: '100%', overflow: 'hidden' }}
-      radius="md"
-    >
+    <Box borderColor="borderPrimary" borderWidth={1} direction="row" radius="md" style={styles.swatch}>
       {mode === 'dark' ? null : <Preview dark={false} />}
       {mode === 'light' ? null : <Preview dark />}
     </Box>
@@ -78,20 +71,19 @@ export function ThemePicker({
         {THEME_OPTIONS.map((option) => {
           const active = selected === option.value
           return (
-            <TactilePressable key={option.value} layout={optionLayout} onPress={() => onSelect(option.value)}>
+            <TactilePressable key={option.value} onPress={() => onSelect(option.value)} style={styles.option}>
               <Box
                 align="center"
                 background={active ? 'surfacePrimary' : undefined}
+                borderColor={active ? 'borderFocus' : undefined}
                 borderWidth={2}
-                layout={{ padding: 8 }}
                 radius="lg"
-                style={{ borderColor: active ? undefined : '#00000000' }}
-                {...(active ? { borderColor: 'borderFocus' as const } : {})}
+                style={[styles.optionBox, !active && styles.optionBoxIdle]}
               >
                 <ThemeSwatch mode={option.value} />
                 <Text
                   color={active ? 'textAccent' : 'textSecondary'}
-                  layout={{ marginTop: 8 }}
+                  style={styles.label}
                   variant="label"
                   weight={active ? 'semibold' : 'medium'}
                 >
@@ -102,9 +94,21 @@ export function ThemePicker({
           )
         })}
       </Box>
-      <Text color="textTertiary" layout={{ marginTop: 8 }} variant="caption">
+      <Text color="textTertiary" style={styles.hint} variant="caption">
         {t(hintKey)}
       </Text>
     </ChromeSurface>
   )
 }
+
+const styles = StyleSheet.create({
+  option: { flex: 1 },
+  preview: (background: string) => ({ flex: 1, padding: 8, background }),
+  previewBar: (background: string) => ({ height: 6, width: 24, background, cornerRadius: 3 }),
+  previewCard: (background: string) => ({ marginTop: 6, flex: 1, background, cornerRadius: 4 }),
+  swatch: { height: 64, width: '100%', overflow: 'hidden' },
+  optionBox: { padding: 8 },
+  optionBoxIdle: { borderColor: '#00000000' },
+  label: { marginTop: 8 },
+  hint: { marginTop: 8 },
+})
