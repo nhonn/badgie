@@ -1,16 +1,16 @@
 diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index bf080497053b659939b81575e580ec4c22058cc1..ed03303ac375e437cf2addd8fe76f35c8866f108 100644
+index 48cbc3f816d057d02d5f5dddfac12bb4a4dda3a2..a1071e3e14d798d3f0ed579214cd7ea32477fadb 100644
 --- a/src/buildOptions.ts
 +++ b/src/buildOptions.ts
-@@ -3,6 +3,7 @@ import type { BundleOptions } from './bundle'
- import { inlinePlatform } from './inlinePlatform'
+@@ -4,6 +4,7 @@ import { inlinePlatform } from './inlinePlatform'
  import { nativeAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
+ import { appPlugins } from './plugins'
 +import { publicEnvDefines } from './publicEnv'
  import { reactCompiler } from './reactCompiler'
  import { removeRuntimeImports } from './removeRuntimeImports'
  
-@@ -21,6 +22,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
+@@ -23,6 +24,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
      transform: {
        // Selects React's development or production build.
        define: {
