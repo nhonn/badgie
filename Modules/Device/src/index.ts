@@ -9,7 +9,7 @@ import { NativeMotion } from './Motion.nitro'
 export type { AppStateStatus } from './App.nitro'
 export type { StatusBarStyle } from './DeviceScreen.nitro'
 export type { AlertButton, AlertButtonStyle } from './Dialogs.nitro'
-export type { PickOptions, PickResult, PickSource, PickStatus } from './ImagePicker.nitro'
+export type { PickOptions, PickResult, PickStatus } from './ImagePicker.nitro'
 
 /** Fans one native listener slot out to many JS listeners; the native slot is cleared when the last one leaves. */
 function fanOut<A extends unknown[]>(setNative: (listener: ((...args: A) => void) | undefined) => void) {

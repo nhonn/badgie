@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { ImagePicker, type PickSource } from 'app-device'
+import { ImagePicker } from 'app-device'
 import { ViewFx, type FontWeightName, type InputAutoCapitalize, type InputKeyboardType } from 'app-viewfx'
 import { Platform } from 'nitro-ui-core'
 import {
@@ -162,12 +162,11 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
     view.opacity = 1 - away.get()
   })
 
-  const pick = async (source: PickSource, target: 'photo' | 'background') => {
-    // Library uses the system picker (PHPicker / Android Photo Picker): no permission needed.
+  const pick = async (target: 'photo' | 'background') => {
+    // The system picker (PHPicker / Android Photo Picker) needs no permission.
     let result
     try {
       result = await ImagePicker.pick({
-        source,
         aspectWidth: 16,
         aspectHeight: target === 'photo' ? 17 : 25,
         quality: 0.8,
@@ -176,10 +175,6 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
     } catch (error) {
       logger.error('Image picker failed:', error)
       setPhotoError(t('editor.photoFailed'))
-      return
-    }
-    if (result.status === 'denied') {
-      setPhotoError(t('editor.photoPermission'))
       return
     }
     if (result.status !== 'picked' || !result.path) {
@@ -199,21 +194,22 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
   }
 
   const handlePhoto = () => {
-    const buttons: AlertButton[] = [
-      { text: t('editor.takePhoto'), onPress: () => void pick('camera', 'photo') },
-      { text: t('editor.choosePhoto'), onPress: () => void pick('library', 'photo') },
-    ]
     const photoUri = card.info.photoUri
-    if (photoUri) {
-      buttons.push({
+    if (!photoUri) {
+      void pick('photo')
+      return
+    }
+    const buttons: AlertButton[] = [
+      { text: t('editor.choosePhoto'), onPress: () => void pick('photo') },
+      {
         text: t('editor.removePhoto'),
         style: 'destructive',
         onPress: () => {
           update({ info: { photoUri: null } })
           releaseImage(photoUri)
         },
-      })
-    }
+      },
+    ]
     // Android alerts hold three buttons; a tap outside cancels there.
     if (Platform.OS === 'ios') {
       buttons.push({ text: tc('cancel'), style: 'cancel' })
@@ -249,7 +245,7 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
       update({ style: { backgroundUri: null } })
       releaseImage(previous)
     } else {
-      void pick('library', 'background')
+      void pick('background')
     }
   }
 

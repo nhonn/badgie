@@ -1,4 +1,3 @@
-internal import AVFoundation
 internal import Foundation
 internal import NitroModules
 internal import UIKit
@@ -9,24 +8,7 @@ final class HybridNativeImagePicker: HybridNativeImagePickerSpec {
 
   static func pick(options: PickOptions) throws -> any Promise<PickResult> {
     let promise: any Promise<PickResult> = .pending()
-    switch options.source {
-    case .library:
-      present(options, promise)
-    case .camera:
-      guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-        promise.resolve(result: PickResult(status: .denied, path: nil))
-        return promise
-      }
-      AVCaptureDevice.requestAccess(for: .video) { granted in
-        DispatchQueue.main.async {
-          if granted {
-            present(options, promise)
-          } else {
-            promise.resolve(result: PickResult(status: .denied, path: nil))
-          }
-        }
-      }
-    }
+    present(options, promise)
     return promise
   }
 
@@ -36,7 +18,7 @@ final class HybridNativeImagePicker: HybridNativeImagePickerSpec {
       return
     }
     let picker = UIImagePickerController()
-    picker.sourceType = options.source == .camera ? .camera : .photoLibrary
+    picker.sourceType = .photoLibrary
     picker.mediaTypes = ["public.image"]
     picker.allowsEditing = true
     let session = PickerSession(options: options) { result in

@@ -1,8 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.INTERNET" />
-  <uses-permission android:name="android.permission.CAMERA" />
   <uses-permission android:name="android.permission.VIBRATE" />
-  <uses-feature android:name="android.hardware.camera" android:required="false" />
   <!-- Analytics (nanalytics): no advertising ID, matching iOS, which ships without IDFA. -->
   <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
   <application android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:theme="@style/NitroUITheme">
@@ -24,13 +22,5 @@
     </activity>
     <!-- The card photo cropper (com.vanniktech:android-image-cropper). -->
     <activity android:name="com.canhub.cropper.CropImageActivity" android:theme="@style/Theme.AppCompat" />
-    <!-- Camera captures for the card photo are written here before cropping. -->
-    <provider
-      android:name="androidx.core.content.FileProvider"
-      android:authorities="${applicationId}.device.fileprovider"
-      android:exported="false"
-      android:grantUriPermissions="true">
-      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/device_file_paths" />
-    </provider>
   </application>
 </manifest>

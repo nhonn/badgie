@@ -88,10 +88,8 @@
       "link": "Link"
     },
     "photo": "Card photo",
-    "takePhoto": "Take photo",
     "choosePhoto": "Choose photo",
     "removePhoto": "Remove photo",
-    "photoPermission": "Photo access is off. You can turn it on in Settings.",
     "photoFailed": "Could not save that photo.",
     "tabStyle": "Style",
     "tabLanyard": "Lanyard",
