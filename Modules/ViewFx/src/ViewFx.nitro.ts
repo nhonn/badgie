@@ -21,11 +21,12 @@ export interface TextInputStyle {
   autoCorrect?: boolean
 }
 
-/** Colors are 0xRRGGBBAA numbers. */
+/** Colors are 0xRRGGBBAA numbers. `dark` pins the bar's light/dark appearance to the app theme. */
 export interface TabBarStyle {
   backgroundColor: number
   tintColor: number
   inactiveTintColor: number
+  dark: boolean
 }
 
 @iOS({ language: 'swift', implementation: { className: 'HybridNativeViewFx' } })

@@ -77,6 +77,8 @@ final class HybridNativeViewFx: HybridNativeViewFxSpec {
 
   static func styleTabBar(style: TabBarStyle) throws {
     guard let tabBar = findTabBarController()?.tabBar else { return }
+    // The bar's material and default item colors follow its trait, which otherwise tracks the system.
+    tabBar.overrideUserInterfaceStyle = style.dark ? .dark : .light
     let appearance = UITabBarAppearance()
     appearance.configureWithOpaqueBackground()
     appearance.backgroundColor = UIColor(rgba: UInt32(style.backgroundColor))

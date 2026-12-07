@@ -51,11 +51,12 @@ export const ViewFx = {
       selectionColor: color(style.selectionColor),
     })
   },
-  styleTabBar(style: { backgroundColor: ColorValue; tintColor: ColorValue; inactiveTintColor: ColorValue }): void {
+  styleTabBar(style: { backgroundColor: ColorValue; tintColor: ColorValue; inactiveTintColor: ColorValue; dark: boolean }): void {
     NativeViewFx.styleTabBar({
       backgroundColor: processColor(style.backgroundColor),
       tintColor: processColor(style.tintColor),
       inactiveTintColor: processColor(style.inactiveTintColor),
+      dark: style.dark,
     })
   },
 }

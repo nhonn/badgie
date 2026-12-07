@@ -81,6 +81,8 @@ class HybridNativeViewFx : HybridNativeViewFxSpec() {
       bar.itemIconTintList = colors
       bar.itemTextColor = colors
       bar.itemActiveIndicatorColor = colors.withAlpha(0x22)
+      // The ripple is otherwise resolved from the theme the bar was created with, which can lag the app's mode.
+      bar.itemRippleColor = colors.withAlpha(0x33)
     }
 
     private fun find(view: View): BottomNavigationView? {

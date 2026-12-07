@@ -42,8 +42,9 @@ function TabsScreen({ navigation }: { navigation: StackNavigationProp<RootParamL
       backgroundColor: theme.colors.background.primary,
       tintColor: tint,
       inactiveTintColor: theme.colors.text.secondary,
+      dark: isDark,
     })
-  }, [theme, tint])
+  }, [theme, tint, isDark])
 
   return (
     <Tab.Navigator screenOptions={{ headerShown: false }}>
