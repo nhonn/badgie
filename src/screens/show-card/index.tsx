@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSafeAreaInsets, View, type ViewSpec } from 'nitro-ui-renderer'
+import { useSafeAreaInsets, type ViewSpec } from 'nitro-ui-renderer'
 import { RadialGradient, Rect } from 'nitro-ui-tgfx'
+import { StyleSheet, View } from 'unistyles'
 
 import { AmbientBackdrop } from '../../components/cards/ambient-backdrop'
 import { CARD_ASPECT, CardFace } from '../../components/cards/card-face'
@@ -33,8 +34,6 @@ import { useShowMode } from './useShowMode'
 const CHROME_HEIGHT = 232
 /** Radians a pressed card leans away under a finger at its edge. */
 const MAX_LEAN = (10 * Math.PI) / 180
-
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
 
 function CardOnShow({ card, leave }: { card: Card; leave: () => void }) {
   const { t } = useTranslation('screens')
@@ -115,7 +114,7 @@ function CardOnShow({ card, leave }: { card: Card; leave: () => void }) {
 
   return (
     <Box flex={1}>
-      <View isUserInteractionEnabled={false} layout={fillLayout} ref={fadeRef}>
+      <View isUserInteractionEnabled={false} style={styles.fill} ref={fadeRef}>
         <Box background="canvasBackground" flex={1}>
           <AmbientBackdrop uri={card.style.backgroundUri ?? card.info.photoUri}>
             {/* The room takes its colour from the card: a soft bloom behind where it hangs. */}
@@ -130,10 +129,10 @@ function CardOnShow({ card, leave }: { card: Card; leave: () => void }) {
         </Box>
       </View>
 
-      <Box flex={1} layout={{ paddingTop: insets.top, paddingBottom: insets.bottom + 8 }} paddingX={6}>
+      <Box flex={1} style={styles.content(insets.top, insets.bottom + 8)} paddingX={6}>
         <View ref={fadeRef}>
           <Reveal>
-            <Box align="center" direction="row" layout={{ height: 56 }}>
+            <Box align="center" direction="row" style={styles.header}>
               <IconButton onPress={close}>
                 <Icon color={CanvasColors.text} name="x" size={20} />
               </IconButton>
@@ -143,8 +142,8 @@ function CardOnShow({ card, leave }: { card: Card; leave: () => void }) {
 
         <Box flex={1} justify="center">
           <CardMotion settle={away}>
-            <Box align="center" layout={{ width: '100%' }}>
-              <View layout={{ width: cardWidth }} ref={anchor}>
+            <Box align="center" style={styles.fullWidth}>
+              <View style={styles.card(cardWidth)} ref={anchor}>
                 <View ref={shiftRef}>
                   <View ref={cardRef}>
                     {/* The touch is read on a view that holds still, so the lean cannot move the card from under the finger. */}
@@ -220,3 +219,11 @@ export function ShowCardScreen({ cardId }: { cardId: string }) {
     </Layout.Canvas>
   )
 }
+
+const styles = StyleSheet.create({
+  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  content: (top: number, bottom: number) => ({ paddingTop: top, paddingBottom: bottom }),
+  header: { height: 56 },
+  fullWidth: { width: '100%' },
+  card: (width: number) => ({ width }),
+})

@@ -1,4 +1,4 @@
-import { View } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import type { CardLanyard } from '../../types/card'
 import { Text } from '../../ui'
@@ -14,32 +14,15 @@ export function Lanyard({ lanyard, cardWidth }: { lanyard: CardLanyard; cardWidt
   const height = STRAP_LENGTH + cardWidth / 16
 
   return (
-    <View
-      isUserInteractionEnabled={false}
-      layout={{
-        position: 'absolute',
-        overflow: 'hidden',
-        top: -STRAP_LENGTH,
-        left: (cardWidth - strapWidth) / 2,
-        width: strapWidth,
-        height,
-      }}
-      style={{ background: palette.strap }}
-    >
+    <View isUserInteractionEnabled={false} style={styles.strap(cardWidth, strapWidth, height, palette.strap)}>
       {lanyard.text ? (
         <Text
           ellipsizeMode="clip"
           fontSize={strapWidth * 0.3}
-          layout={{
-            position: 'absolute',
-            width: height,
-            left: (strapWidth - height) / 2,
-            top: (height - strapWidth * 0.5) / 2,
-          }}
           lineHeight={strapWidth * 0.5}
           numberOfLines={1}
           rawColor={palette.text}
-          style={{ rotate: 90 }}
+          style={styles.text(strapWidth, height)}
           textAlign="end"
           weight="bold"
         >
@@ -49,3 +32,22 @@ export function Lanyard({ lanyard, cardWidth }: { lanyard: CardLanyard; cardWidt
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  strap: (cardWidth: number, strapWidth: number, height: number, background: string) => ({
+    position: 'absolute',
+    overflow: 'hidden',
+    top: -STRAP_LENGTH,
+    left: (cardWidth - strapWidth) / 2,
+    width: strapWidth,
+    height,
+    background,
+  }),
+  text: (strapWidth: number, height: number) => ({
+    position: 'absolute',
+    width: height,
+    left: (strapWidth - height) / 2,
+    top: (height - strapWidth * 0.5) / 2,
+    rotate: 90,
+  }),
+})

@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type FC, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorReporting } from 'app-errorreporting'
-import { ScrollView, ScrollViewContent } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, StyleSheet } from 'unistyles'
 
 import { goHome } from '../../navigation/root'
 import { Box } from '../../ui'
@@ -31,7 +31,7 @@ const ErrorFallback: FC<ErrorFallbackProps> = ({ onReset, onGoHome }) => {
     <Box background="backgroundPrimary" flex={1}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <ScrollViewContent>
-          <Box flex={1} gap={6} justify="center" layout={{ minHeight: '100%' }} paddingX={6} paddingY={8}>
+          <Box flex={1} gap={6} justify="center" paddingX={6} paddingY={8} style={styles.content}>
             <EmptyState message={t('message')} title={t('title')} tone="themed" />
             <Box direction="row" gap={2} wrap>
               <PillButton label={t('try_again')} onPress={onReset} variant="primary" />
@@ -80,3 +80,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return this.props.children
   }
 }
+
+const styles = StyleSheet.create({
+  content: { minHeight: '100%' },
+})

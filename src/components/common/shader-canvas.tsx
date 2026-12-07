@@ -1,13 +1,13 @@
-import { View } from 'nitro-ui-renderer'
-import { Canvas, Fill, Shader } from 'nitro-ui-tgfx'
+import { Fill, Shader } from 'nitro-ui-tgfx'
 import { useEffect } from 'react'
+import { StyleSheet, View, type StyleProp } from 'unistyles'
 
 import { useMeasuredSize } from '../../hooks/useMeasuredSize'
 import { useMotionActive } from '../../hooks/useMotionActive'
 import { useHold, type GestureBinding } from '../../gestures'
 import { useFrameCallback, useNodeDriver, useSharedValue, withSpring, type SharedValue } from '../../motion'
 import { Springs } from '../../theme/constants/motion'
-import type { Layout } from '../../ui'
+import { Canvas } from '../../ui'
 
 /**
  * Uniforms every shader drawn by `ShaderCanvas` must declare and reference:
@@ -57,7 +57,7 @@ export function useShaderTouch(): ShaderTouch {
 /**
  * A living shader surface. Time and touch reach the shader without a React render per frame.
  */
-export function ShaderCanvas({ source, touch, layout }: { source: string; touch: ShaderTouch; layout?: Layout }) {
+export function ShaderCanvas({ source, touch, style }: { source: string; touch: ShaderTouch; style?: StyleProp }) {
   const active = useMotionActive()
   const [ref, size] = useMeasuredSize()
   const time = useSharedValue(0)
@@ -81,9 +81,9 @@ export function ShaderCanvas({ source, touch, layout }: { source: string; touch:
   const shader = useNodeDriver(() => ({ uniforms: uniforms() }))
 
   return (
-    <View isUserInteractionEnabled={false} layout={layout} ref={ref}>
+    <View isUserInteractionEnabled={false} ref={ref} style={style}>
       {/* `texture`: Android composites the canvas in the view tree, so parent opacity applies to it. */}
-      <Canvas composite="texture" layout={{ flex: 1 }}>
+      <Canvas composite="texture" style={styles.canvas}>
         <Fill>
           <Shader ref={shader} source={source} uniforms={uniforms()} />
         </Fill>
@@ -91,3 +91,7 @@ export function ShaderCanvas({ source, touch, layout }: { source: string; touch:
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  canvas: { flex: 1 },
+})

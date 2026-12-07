@@ -1,18 +1,15 @@
-import { View } from 'nitro-ui-renderer'
-import { Canvas } from 'nitro-ui-tgfx'
+import { StyleSheet, View } from 'unistyles'
 
 import { CARD_DESIGN_WIDTH } from '../../components/cards/card-face'
 import { renderQrPlate } from '../../components/cards/qr-plate'
 import { setTransform2D, useViewDriver, type SharedValue } from '../../motion'
 import { ENTER_RISE } from '../../theme/constants/motion'
+import { Canvas } from '../../ui'
 import { qrModules } from '../../utils/qr-modules'
 
 /** The plate in design units, where CardFace puts its own code: over the photo. */
 const PLATE = 200
 const PLATE_TOP = 70
-
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
-const canvasLayout = { flex: 1 } as const
 
 /** The card's link as a code that rises onto its photo, so it can be scanned without the card turning away. */
 export function CardCode({
@@ -33,10 +30,15 @@ export function CardCode({
   })
 
   return (
-    <View isUserInteractionEnabled={false} layout={fillLayout} ref={ref}>
-      <Canvas composite="texture" layout={canvasLayout}>
+    <View isUserInteractionEnabled={false} style={styles.fill} ref={ref}>
+      <Canvas composite="texture" style={styles.canvas}>
         {renderQrPlate(qr, ((CARD_DESIGN_WIDTH - PLATE) * k) / 2, PLATE_TOP * k, PLATE * k)}
       </Canvas>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  canvas: { flex: 1 },
+})

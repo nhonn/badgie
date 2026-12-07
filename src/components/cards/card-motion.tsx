@@ -1,6 +1,6 @@
 import { Motion } from 'app-device'
 import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { useReducedMotion } from '../../hooks/useAppState'
 import { useWindowSize } from '../../hooks/useWindowSize'
@@ -16,9 +16,6 @@ const SWING_DEGREES = 12
 const PERSPECTIVE = 800
 const FLIP_ON = 0.65
 const FLIP_OFF = 0.35
-
-const containerLayout = { width: '100%', alignItems: 'center', justifyContent: 'center' } as const
-const cardLayout = { width: '100%' } as const
 
 export function CardMotion({
   children,
@@ -82,8 +79,13 @@ export function CardMotion({
   })
 
   return (
-    <View layout={containerLayout} ref={ref}>
-      <View layout={cardLayout}>{children}</View>
+    <View style={styles.container} ref={ref}>
+      <View style={styles.card}>{children}</View>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  container: { width: '100%', alignItems: 'center', justifyContent: 'center' },
+  card: { width: '100%' },
+})

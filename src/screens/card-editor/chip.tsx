@@ -1,3 +1,5 @@
+import { StyleSheet } from 'unistyles'
+
 import { TactilePressable } from '../../components/common/tactile-pressable'
 import { Box, Text } from '../../ui'
 
@@ -8,9 +10,9 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
         align="center"
         background={on ? 'canvasText' : 'canvasFill'}
         justify="center"
-        layout={{ height: 48 }}
         paddingX={4}
         radius="full"
+        style={styles.box}
       >
         <Text color={on ? 'canvasInverse' : 'canvasText'} variant="label">
           {label}
@@ -19,3 +21,7 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
     </TactilePressable>
   )
 }
+
+const styles = StyleSheet.create({
+  box: { height: 48 },
+})

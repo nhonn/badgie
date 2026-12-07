@@ -1,4 +1,5 @@
 import { Spinner } from 'app-viewfx'
+import { StyleSheet } from 'unistyles'
 
 import { CanvasColors } from '../../theme/constants/colors'
 import { useTheme } from '../../theme/hooks/useTheme'
@@ -57,8 +58,6 @@ const VARIANTS = {
   },
 } as const satisfies Record<string, Variant>
 
-const pillLayout = { height: 48 } as const
-
 export function PillButton({
   label,
   onPress,
@@ -92,7 +91,7 @@ export function PillButton({
         borderColor={border}
         borderWidth={border ? 1 : undefined}
         justify="center"
-        layout={pillLayout}
+        style={styles.pill}
         paddingX={5}
         radius="full"
       >
@@ -107,3 +106,7 @@ export function PillButton({
     </TactilePressable>
   )
 }
+
+const styles = StyleSheet.create({
+  pill: { height: 48 },
+})

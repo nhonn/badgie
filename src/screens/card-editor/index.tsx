@@ -4,16 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { ImagePicker } from 'app-device'
 import { ViewFx, type FontWeightName, type InputAutoCapitalize, type InputKeyboardType } from 'app-viewfx'
 import { Platform } from 'nitro-ui-core'
-import {
-  Keyboard,
-  ScrollView,
-  ScrollViewContent,
-  TextInput,
-  useKeyboardInset,
-  useSafeAreaInsets,
-  View,
-  type TextInputRef,
-} from 'nitro-ui-renderer'
+import { Keyboard, useKeyboardInset, useSafeAreaInsets, type TextInputRef } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, StyleSheet, TextInput, View } from 'unistyles'
 
 import { AmbientBackdrop } from '../../components/cards/ambient-backdrop'
 import { CARD_ASPECT, CARD_DESIGN_WIDTH, CARD_PANEL_HEIGHT, CardFace } from '../../components/cards/card-face'
@@ -44,8 +36,6 @@ import { LanyardPanel } from './lanyard-panel'
 import { StyleStrip } from './style-strip'
 
 type FieldName = keyof Pick<CardInfo, 'name' | 'title' | 'link'>
-
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
 
 // Cards duplicated before this model can share one file, so only unreferenced files are deleted.
 const releaseImage = (uri: string | null) => {
@@ -106,7 +96,7 @@ function CardField({
   return (
     <TextInput
       defaultValue={initial}
-      layout={{ flex: 1, height, paddingHorizontal: 10 * k }}
+      style={styles.field(height, k)}
       onBeforeTextChange={(edit) => (edit.proposedText.length > maxLength ? edit.text : edit.proposedText)}
       onTextChanged={(change) => onChange(change.text)}
       placeholder={placeholder}
@@ -274,25 +264,17 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
 
   return (
     <Box flex={1}>
-      <View isUserInteractionEnabled={false} layout={fillLayout} ref={fadeRef}>
+      <View isUserInteractionEnabled={false} ref={fadeRef} style={styles.fill}>
         <Box background="canvasBackground" flex={1}>
           <AmbientBackdrop uri={card.style.backgroundUri ?? card.info.photoUri} />
         </Box>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="never">
-        <ScrollViewContent
-          layout={{
-            flexGrow: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingTop: topPad,
-            paddingBottom: 16 + keyboardInset,
-          }}
-        >
-          <View layout={{ width: cardWidth }} ref={fadeRef}>
+        <ScrollViewContent style={styles.content(topPad, keyboardInset)}>
+          <View ref={fadeRef} style={styles.cardWrap(cardWidth)}>
             <CardFace card={card} showSlot={false} width={cardWidth}>
-              <Box layout={{ gap: 6 * k }}>
+              <Box style={styles.fields(k)}>
                 <Box align="center" direction="row">
                   <DashedBorder color={fieldBorder} radius={fieldRadius} />
                   {renderField('name', { maxLength: 28, height: 50 * k, fontSize: 32 * k, fontWeight: 'light' })}
@@ -303,7 +285,7 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
                 </Box>
                 <Box align="center" direction="row">
                   <DashedBorder color={fieldBorder} radius={fieldRadius} />
-                  <Box layout={{ paddingLeft: 10 * k }}>
+                  <Box style={styles.iconPad(k)}>
                     <Icon color={preset.text} name="qr" size={16 * k} />
                   </Box>
                   {renderField('link', {
@@ -319,17 +301,8 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
             </CardFace>
             {/* The lanyard slot lives here, not in the card art, so it leaves with the lanyard. */}
             <CardSlot k={k} />
-            <TactilePressable
-              layout={{ position: 'absolute', right: 16 * k, bottom: CARD_PANEL_HEIGHT * k + 12 * k }}
-              onPress={handlePhoto}
-            >
-              <Box
-                align="center"
-                background="canvasScrim"
-                justify="center"
-                layout={{ height: 48, width: 48 }}
-                radius="full"
-              >
+            <TactilePressable onPress={handlePhoto} style={styles.photoButton(k)}>
+              <Box align="center" background="canvasScrim" justify="center" radius="full" style={styles.round}>
                 <Icon color={CanvasColors.text} name="camera" size={20} />
               </Box>
             </TactilePressable>
@@ -340,7 +313,7 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
 
       <View ref={fadeRef}>
         <Reveal index={1}>
-          <Box gap={3} layout={{ paddingBottom: insets.bottom + 8 }} paddingX={6}>
+          <Box gap={3} paddingX={6} style={styles.bottomBar(insets.bottom)}>
             <ChromeSurface padding={3}>
               {tab === 'style' ? (
                 <StyleStrip card={card} onBackground={handleBackground} update={update} />
@@ -348,7 +321,7 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
                 <LanyardPanel card={card} update={update} />
               )}
               {photoError ? (
-                <Text color="canvasError" layout={{ marginTop: 8 }} variant="caption">
+                <Text color="canvasError" style={styles.error} variant="caption">
                   {photoError}
                 </Text>
               ) : null}
@@ -356,14 +329,14 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
 
             <ChromeSurface direction="row" padding={1} radius="full">
               {(['style', 'lanyard'] as const).map((id) => (
-                <TactilePressable key={id} layout={{ flex: 1 }} onPress={() => setTab(id)}>
+                <TactilePressable key={id} onPress={() => setTab(id)} style={styles.tab}>
                   <Box
                     align="center"
                     background={tab === id ? 'canvasText' : undefined}
                     flex={1}
                     justify="center"
-                    layout={{ height: 48 }}
                     radius="full"
+                    style={styles.tabLabel}
                   >
                     <Text color={tab === id ? 'canvasInverse' : 'canvasTextMuted'} variant="label" weight="semibold">
                       {t(id === 'style' ? 'editor.tabStyle' : 'editor.tabLanyard')}
@@ -376,11 +349,11 @@ function Editor({ card, leave, leaveAll }: { card: Card; leave: () => void; leav
         </Reveal>
       </View>
 
-      <View layout={{ position: 'absolute', top: insets.top + 8, left: 24, right: 24 }} ref={fadeRef}>
+      <View ref={fadeRef} style={styles.topBar(insets.top)}>
         <Reveal>
           <Box align="center" direction="row" justify="space-between">
             <TactilePressable onPress={handleDelete}>
-              <ChromeSurface align="center" justify="center" layout={{ height: 48, width: 48 }} radius="full">
+              <ChromeSurface align="center" justify="center" radius="full" style={styles.round}>
                 <Icon color={CanvasColors.text} name="trash" size={20} />
               </ChromeSurface>
             </TactilePressable>
@@ -417,3 +390,25 @@ export function CardEditorScreen({ cardId }: { cardId: string }) {
 
   return <Editor card={shown} leave={leave} leaveAll={leaveAll} />
 }
+
+const styles = StyleSheet.create({
+  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  field: (height: number, k: number) => ({ flex: 1, height, paddingHorizontal: 10 * k }),
+  content: (paddingTop: number, keyboardInset: number) => ({
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop,
+    paddingBottom: 16 + keyboardInset,
+  }),
+  cardWrap: (width: number) => ({ width }),
+  fields: (k: number) => ({ gap: 6 * k }),
+  iconPad: (k: number) => ({ paddingLeft: 10 * k }),
+  photoButton: (k: number) => ({ position: 'absolute', right: 16 * k, bottom: CARD_PANEL_HEIGHT * k + 12 * k }),
+  round: { height: 48, width: 48 },
+  bottomBar: (bottomInset: number) => ({ paddingBottom: bottomInset + 8 }),
+  error: { marginTop: 8 },
+  tab: { flex: 1 },
+  tabLabel: { height: 48 },
+  topBar: (topInset: number) => ({ position: 'absolute', top: topInset + 8, left: 24, right: 24 }),
+})

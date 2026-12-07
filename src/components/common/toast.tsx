@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { useSafeAreaInsets } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { createStore, useStore } from '../../stores/create-store'
 import { Box, Text } from '../../ui'
@@ -49,7 +50,6 @@ export function Toast({ message, visible, onHide, durationMs = 2000, offsetBotto
   return null
 }
 
-const toastLayout = { maxWidth: '90%' } as const
 const shadow = [{ offsetX: 0, offsetY: 4, blurRadius: 6, color: '#0000001A' }]
 
 /** Renders the current toast; mounted once, above everything, by `App`. */
@@ -62,12 +62,9 @@ export function ToastHost() {
   const bottom = toast.offsetBottom ?? DEFAULT_TAB_BAR_HEIGHT + insets.bottom
 
   return (
-    <View
-      isUserInteractionEnabled={false}
-      layout={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center', paddingHorizontal: 24 }}
-    >
-      <Reveal key={toast.key} layout={toastLayout}>
-        <Box background="textPrimary" paddingX={4} paddingY={3} radius="xl" style={{ boxShadow: shadow }}>
+    <View isUserInteractionEnabled={false} style={styles.host(bottom)}>
+      <Reveal key={toast.key} style={styles.toast}>
+        <Box background="textPrimary" paddingX={4} paddingY={3} radius="xl" style={styles.shadow}>
           <Text color="backgroundPrimary" variant="label" weight="medium">
             {toast.message}
           </Text>
@@ -76,3 +73,16 @@ export function ToastHost() {
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  host: (bottom: number) => ({
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom,
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  }),
+  toast: { maxWidth: '90%' },
+  shadow: { boxShadow: shadow },
+})

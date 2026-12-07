@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
-import type { StyleProps } from 'nitro-ui-renderer'
 
-import { Box, type BoxProps, type Layout } from '../../ui'
+import { Box, type BoxProps } from '../../ui'
 
 const VARIANTS = {
   /** Over a shader or card canvas (always dark). */
@@ -12,23 +11,18 @@ const VARIANTS = {
 
 /**
  * Whisper-quiet container: a subtle fill and a 1px translucent border, no blur.
- * Box props (padding, gap, radius…) are applied over the defaults.
+ * Box props (padding, gap, radius, style…) are applied over the defaults.
  */
 export function ChromeSurface({
   children,
   variant = 'canvas',
-  layout,
-  style,
   ...box
-}: Omit<BoxProps, 'children' | 'layout' | 'style'> & {
+}: Omit<BoxProps, 'children'> & {
   children: ReactNode
   variant?: keyof typeof VARIANTS
-  layout?: Layout
-  /** Per-use values the tokens cannot carry: palette tints, radius, position. */
-  style?: StyleProps
 }) {
   return (
-    <Box borderWidth={1} radius="3xl" {...VARIANTS[variant]} {...box} layout={layout} style={style}>
+    <Box borderWidth={1} radius="3xl" {...VARIANTS[variant]} {...box}>
       {children}
     </Box>
   )

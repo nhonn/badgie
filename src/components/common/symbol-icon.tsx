@@ -1,5 +1,5 @@
 import { Platform } from 'nitro-ui-core'
-import { Image } from 'nitro-ui-renderer'
+import { Image, StyleSheet } from 'unistyles'
 import { ImageFactory, ImageLoader } from 'nitro-ui-renderer/hybrids'
 
 const sfSymbols = new Map<string, ImageLoader>()
@@ -21,12 +21,10 @@ export function symbol(ios: string, android: ImageLoader): SymbolName {
 /** A native symbol that can sit inside layout. */
 export function SymbolIcon({ name, color, size = 17 }: { name: SymbolName; color: string; size?: number }) {
   return (
-    <Image
-      image={name}
-      isUserInteractionEnabled={false}
-      layout={{ width: size, height: size }}
-      resizeMode="contain"
-      style={{ tintColor: color }}
-    />
+    <Image image={name} isUserInteractionEnabled={false} resizeMode="contain" style={styles.icon(size, color)} />
   )
 }
+
+const styles = StyleSheet.create({
+  icon: (size: number, color: string) => ({ width: size, height: size, tintColor: color }),
+})

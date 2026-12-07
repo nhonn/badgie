@@ -1,5 +1,6 @@
 import type { FC } from 'react'
 import { useSafeAreaInsets } from 'nitro-ui-renderer'
+import { StyleSheet } from 'unistyles'
 
 import { useGestures } from '../../gestures'
 import { useStatusBar } from '../../hooks/useStatusBar'
@@ -8,8 +9,6 @@ import { Box } from '../../ui'
 import { ShaderCanvas, useShaderTouch } from '../common/shader-canvas'
 import { AURORA_LIGHT_SHADER, AURORA_SHADER } from '../shaders/aurora'
 import type { CanvasLayoutProps } from './types'
-
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
 
 /**
  * Screen frame for the design system: a living shader background, safe area, and the
@@ -33,20 +32,23 @@ export const CanvasLayout: FC<CanvasLayoutProps> = ({
   return (
     <Box background={canvas ? 'canvasBackground' : 'backgroundPrimary'} flex={1} {...gestures}>
       {/* Themed screens carry more chrome, so their shader sits further back. */}
-      <Box layout={fillLayout} style={tone === 'themed' ? { opacity: 0.6 } : undefined}>
-        <ShaderCanvas layout={{ flex: 1 }} source={dark ? AURORA_SHADER : AURORA_LIGHT_SHADER} touch={touch} />
+      <Box style={[StyleSheet.absoluteFill, tone === 'themed' && styles.setBack]}>
+        <ShaderCanvas source={dark ? AURORA_SHADER : AURORA_LIGHT_SHADER} style={styles.shader} touch={touch} />
       </Box>
-      <Box
-        flex={1}
-        layout={{
-          paddingTop: edge('top'),
-          paddingBottom: edge('bottom'),
-          paddingLeft: 24 + edge('left'),
-          paddingRight: 24 + edge('right'),
-        }}
-      >
+      <Box flex={1} style={styles.content(edge('top'), edge('bottom'), edge('left'), edge('right'))}>
         {children}
       </Box>
     </Box>
   )
 }
+
+const styles = StyleSheet.create({
+  setBack: { opacity: 0.6 },
+  shader: { flex: 1 },
+  content: (top: number, bottom: number, left: number, right: number) => ({
+    paddingTop: top,
+    paddingBottom: bottom,
+    paddingLeft: 24 + left,
+    paddingRight: 24 + right,
+  }),
+})

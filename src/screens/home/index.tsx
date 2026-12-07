@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Platform } from 'nitro-ui-core'
-import { useSafeAreaInsets, View, type ViewRef, type ViewSpec } from 'nitro-ui-renderer'
+import { useSafeAreaInsets, type ViewRef, type ViewSpec } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { CARD_ASPECT, CARD_DESIGN_WIDTH, CardFace } from '../../components/cards/card-face'
 import { cardCovered, cardOrigin, ringCardMatrix } from '../../components/cards/card-open'
@@ -218,13 +219,12 @@ function RingCard({
   })
 
   return (
-    <View isUserInteractionEnabled={stepsFromFront <= 1} layout={cardSlotLayout} ref={ref}>
+    <View isUserInteractionEnabled={stepsFromFront <= 1} ref={ref} style={styles.cardSlot}>
       {children}
       <View
         isUserInteractionEnabled={false}
-        layout={dimLayerLayout}
         ref={dimRef}
-        style={{ background: fog, cornerRadius: (CARD_RADIUS * cardWidth) / CARD_DESIGN_WIDTH }}
+        style={styles.dimLayer(fog, (CARD_RADIUS * cardWidth) / CARD_DESIGN_WIDTH)}
       />
     </View>
   )
@@ -253,16 +253,16 @@ function CardPage({
 
   // A card deleted while its page is still mounted.
   if (!card) {
-    return <View layout={{ width }} />
+    return <View style={styles.page(width)} />
   }
 
   return (
-    <View layout={{ width }}>
+    <View style={styles.page(width)}>
       <View ref={coverRef}>
         <CardFace card={card} live={live} showSlot={false} width={width} />
       </View>
-      <TactilePressable layout={overlayLayout} onPress={onPress}>
-        <View layout={{ width, height: width / CARD_ASPECT }} />
+      <TactilePressable onPress={onPress} style={styles.overlay}>
+        <View style={styles.pageFace(width, width / CARD_ASPECT)} />
       </TactilePressable>
     </View>
   )
@@ -539,7 +539,7 @@ export function HomeScreen() {
         preset={selectedCard?.style.preset ?? null}
         uri={selectedCard?.style.backgroundUri ?? selectedCard?.info.photoUri ?? null}
       />
-      <Box flex={1} layout={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <Box flex={1} style={styles.content(insets.top, insets.bottom)}>
         {count === 0 ? (
           <Box flex={1} justify="center" paddingX={6}>
             <EmptyState
@@ -551,15 +551,15 @@ export function HomeScreen() {
           </Box>
         ) : (
           <>
-            <Box align="center" direction="row" justify="flex-end" layout={{ height: 56 }} paddingX={6}>
+            <Box align="center" direction="row" justify="flex-end" paddingX={6} style={styles.header}>
               <IconButton onPress={handleNew}>
                 <Icon color={theme.colors.text.primary} name="plus" size={20} />
               </IconButton>
             </Box>
 
             {/* Dragging anywhere below the header turns the ring or slides the row, and moves the camera. */}
-            <View gestureRecognizers={gestures.gestureRecognizers} layout={stageLayout} ref={stageViewRef}>
-              <View layout={{ width: cardWidth, height: cardWidth / CARD_ASPECT }}>
+            <View gestureRecognizers={gestures.gestureRecognizers} ref={stageViewRef} style={styles.stage}>
+              <View style={styles.ring(cardWidth, cardWidth / CARD_ASPECT)}>
                 {order.map((id, index) => {
                   const away = Math.abs(index - selectedIndex)
                   const steps = Math.min(away, count - away)
@@ -587,7 +587,23 @@ export function HomeScreen() {
 
 // Bottom padding matches the header so the ring sits in the middle of the screen.
 const STAGE_PAD = 56
-const stageLayout = { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: STAGE_PAD } as const
-const cardSlotLayout = { position: 'absolute', top: 0, left: 0 } as const
-const overlayLayout = { position: 'absolute', top: 0, left: 0 } as const
-const dimLayerLayout = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const
+
+const styles = StyleSheet.create({
+  cardSlot: { position: 'absolute', top: 0, left: 0 },
+  dimLayer: (background: string, cornerRadius: number) => ({
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    background,
+    cornerRadius,
+  }),
+  page: (width: number) => ({ width }),
+  pageFace: (width: number, height: number) => ({ width, height }),
+  overlay: { position: 'absolute', top: 0, left: 0 },
+  content: (paddingTop: number, paddingBottom: number) => ({ paddingTop, paddingBottom }),
+  header: { height: 56 },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: STAGE_PAD },
+  ring: (width: number, height: number) => ({ width, height }),
+})

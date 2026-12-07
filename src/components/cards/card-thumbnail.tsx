@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Image, View } from 'nitro-ui-renderer'
+import { Image, StyleSheet, View } from 'unistyles'
 
 import { useCard } from '../../stores/cards'
 import { Text } from '../../ui'
@@ -27,28 +27,36 @@ export const CardThumbnail = memo(function CardThumbnail({ id, width }: { id: st
   const photoHeight = height * PHOTO_SHARE
 
   return (
-    <View
-      layout={{ width, height, overflow: 'hidden' }}
-      style={{ cornerRadius: thumbnailRadius(width), background: preset.colors[0] }}
-    >
+    <View style={styles.card(width, height, thumbnailRadius(width), preset.colors[0])}>
       {card.info.photoUri ? (
-        <Image image={fileImage(card.info.photoUri)} layout={{ width, height: photoHeight }} resizeMode="cover" />
+        <Image image={fileImage(card.info.photoUri)} resizeMode="cover" style={styles.photo(width, photoHeight)} />
       ) : (
-        <View layout={{ width, height: photoHeight }} style={{ background: CARD_PHOTO_PLACEHOLDER }} />
+        <View style={[styles.photo(width, photoHeight), styles.placeholder]} />
       )}
-      <View
-        layout={{ flex: 1, justifyContent: 'center', paddingHorizontal: 12 }}
-        style={{ background: preset.colors[1] }}
-      >
+      <View style={styles.panel(preset.colors[1])}>
         <Text numberOfLines={1} rawColor={preset.text} variant="label" weight="semibold">
           {card.info.name || t('home.untitled')}
         </Text>
         {card.info.title ? (
-          <Text numberOfLines={1} rawColor={preset.text} style={{ opacity: 0.6 }} variant="caption">
+          <Text numberOfLines={1} rawColor={preset.text} style={styles.subtitle} variant="caption">
             {card.info.title}
           </Text>
         ) : null}
       </View>
     </View>
   )
+})
+
+const styles = StyleSheet.create({
+  card: (width: number, height: number, radius: number, background: string) => ({
+    width,
+    height,
+    overflow: 'hidden',
+    cornerRadius: radius,
+    background,
+  }),
+  photo: (width: number, height: number) => ({ width, height }),
+  placeholder: { background: CARD_PHOTO_PLACEHOLDER },
+  panel: (background: string) => ({ flex: 1, justifyContent: 'center', paddingHorizontal: 12, background }),
+  subtitle: { opacity: 0.6 },
 })

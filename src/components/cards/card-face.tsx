@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
-import { View } from 'nitro-ui-renderer'
 import {
   BackdropBlur,
-  Canvas,
   Group,
   LinearGradient,
   Rect,
@@ -11,16 +9,16 @@ import {
   renderToImage,
   type NodeHandle,
 } from 'nitro-ui-tgfx'
+import { StyleSheet, View } from 'unistyles'
 
 import type { FoilUniforms } from '../shaders/foil'
 import { useCardImage } from '../../hooks/useCardImage'
 import { cardTilt, useCardTilt } from '../../hooks/useCardTilt'
 import { useMotionActive } from '../../hooks/useMotionActive'
 import { useFrameCallback, useNodeDriver, useSharedValue, type SharedValue } from '../../motion'
-import { useSettingsStore } from '../../stores/settings'
 import { Colors } from '../../theme/constants/colors'
 import type { Card } from '../../types/card'
-import { Text } from '../../ui'
+import { Canvas, Text } from '../../ui'
 import { BACKGROUND_MAX_SIDE, PHOTO_MAX_SIDE } from '../../utils/card-image'
 import { rgbOf } from '../../utils/color'
 import { qrModules, type QrModules } from '../../utils/qr-modules'
@@ -160,13 +158,11 @@ function renderCardArtwork({
 
 type CardCanvasProps = Omit<CardArtworkProps, 'foil' | 'foilNode' | 'baseImage'>
 
-const canvasLayout = { flex: 1 } as const
-
 // `texture`: the card is rotated and clipped by its parent views, which Android only applies to a canvas
 // composited in the view tree.
 function StaticCardCanvas(props: CardCanvasProps) {
   return (
-    <Canvas composite="texture" layout={canvasLayout}>
+    <Canvas composite="texture" style={styles.canvas}>
       {renderCardArtwork(props)}
     </Canvas>
   )
@@ -261,7 +257,7 @@ function AnimatedCardCanvas({ active, light, ...props }: CardCanvasProps & { act
   const foilNode = useNodeDriver(() => ({ uniforms: uniforms() }))
 
   return (
-    <Canvas composite="texture" layout={canvasLayout}>
+    <Canvas composite="texture" style={styles.canvas}>
       {renderCardArtwork({ ...props, baseImage, foil: uniforms(), foilNode })}
     </Canvas>
   )
@@ -290,19 +286,15 @@ export function CardFace({
   const height = width / CARD_ASPECT
   const k = width / CARD_DESIGN_WIDTH
   const preset = CARD_STYLE_PRESETS[card.style.preset]
-  const foilMotionEnabled = useSettingsStore((state) => state.foilMotionEnabled)
   const moving = useMotionActive() && live
-  useCardTilt(card.style.foil && foilMotionEnabled && moving)
+  useCardTilt(card.style.foil && moving)
   const photoImage = useCardImage(card.info.photoUri, PHOTO_MAX_SIDE)
   const backgroundImage = useCardImage(card.style.backgroundUri, BACKGROUND_MAX_SIDE)
   const qr = useMemo(() => (showCode && card.info.link ? qrModules(card.info.link) : null), [showCode, card.info.link])
   const artwork = { backgroundImage, card, height, photoImage, qr, showSlot, width }
 
   return (
-    <View
-      layout={{ width, height, overflow: 'hidden' }}
-      style={{ cornerRadius: RADIUS * k, background: preset.colors[1] }}
-    >
+    <View style={styles.face(width, height, RADIUS * k, preset.colors[1])}>
       {width > 0 ? (
         <>
           {card.style.foil || light ? (
@@ -310,17 +302,7 @@ export function CardFace({
           ) : (
             <StaticCardCanvas {...artwork} />
           )}
-          <View
-            layout={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: CARD_PANEL_HEIGHT * k,
-              paddingHorizontal: 20 * k,
-              paddingVertical: 14 * k,
-            }}
-          >
+          <View style={styles.panel(k)}>
             {children ?? <CardText card={card} k={k} />}
           </View>
         </>
@@ -342,10 +324,31 @@ function CardText({ card, k }: { card: Card; k: number }) {
         numberOfLines={1}
         iosRenderer="core-text"
         rawColor={preset.text}
-        style={{ opacity: 0.6 }}
+        style={styles.subtitle}
       >
         {card.info.title}
       </Text>
     </>
   )
 }
+
+const styles = StyleSheet.create({
+  canvas: { flex: 1 },
+  face: (width: number, height: number, radius: number, background: string) => ({
+    width,
+    height,
+    overflow: 'hidden',
+    cornerRadius: radius,
+    background,
+  }),
+  panel: (k: number) => ({
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: CARD_PANEL_HEIGHT * k,
+    paddingHorizontal: 20 * k,
+    paddingVertical: 14 * k,
+  }),
+  subtitle: { opacity: 0.6 },
+})

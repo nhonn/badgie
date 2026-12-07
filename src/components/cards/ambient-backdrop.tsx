@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react'
-import { View } from 'nitro-ui-renderer'
-import { Blur, Canvas, LinearGradient, Rect, TgfxImage } from 'nitro-ui-tgfx'
+import { Blur, LinearGradient, Rect, TgfxImage } from 'nitro-ui-tgfx'
+import { StyleSheet, View } from 'unistyles'
 
 import { useCardImage } from '../../hooks/useCardImage'
 import { useWindowSize } from '../../hooks/useWindowSize'
 import { CanvasColors } from '../../theme/constants/colors'
-
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
-const canvasLayout = { flex: 1 } as const
+import { Canvas } from '../../ui'
 
 // Blurred, veiled copy of a card image behind the screen; a plain gradient without one.
 // `colors` default to the always-dark canvas. `children` are canvas nodes drawn over it, on the same canvas.
@@ -26,8 +24,8 @@ export function AmbientBackdrop({
   const image = useCardImage(uri, 48)
 
   return (
-    <View isUserInteractionEnabled={false} layout={fillLayout}>
-      <Canvas composite="texture" layout={canvasLayout}>
+    <View isUserInteractionEnabled={false} style={styles.fill}>
+      <Canvas composite="texture" style={styles.canvas}>
         <Rect height={height} width={width} x={0} y={0}>
           <LinearGradient
             colors={[colors.raised, colors.background]}
@@ -46,3 +44,8 @@ export function AmbientBackdrop({
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  canvas: { flex: 1 },
+})

@@ -1,9 +1,8 @@
+import { StyleSheet } from 'unistyles'
+
 import { Box, Text } from '../../ui'
 import { Heading } from './heading'
 import { PillButton } from './pill-button'
-
-// max-w: about 35 characters at body size.
-const messageLayout = { maxWidth: 280 } as const
 
 /**
  * What a screen shows when it has nothing, or could not find what it was asked for:
@@ -25,13 +24,13 @@ export function EmptyState({
       <Box gap={2}>
         <Heading tone={tone}>{title}</Heading>
         {message ? (
-          <Text color={tone === 'canvas' ? 'canvasTextMuted' : 'textSecondary'} layout={messageLayout}>
+          <Text color={tone === 'canvas' ? 'canvasTextMuted' : 'textSecondary'} style={styles.message}>
             {message}
           </Text>
         ) : null}
       </Box>
       {action ? (
-        <Box layout={{ alignSelf: 'flex-start' }}>
+        <Box style={styles.action}>
           <PillButton
             label={action.label}
             onPress={action.onPress}
@@ -42,3 +41,9 @@ export function EmptyState({
     </Box>
   )
 }
+
+const styles = StyleSheet.create({
+  // max-w: about 35 characters at body size.
+  message: { maxWidth: 280 },
+  action: { alignSelf: 'flex-start' },
+})

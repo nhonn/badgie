@@ -1,16 +1,17 @@
 import { useMemo, type ReactNode } from 'react'
-import { View, type ViewSpec } from 'nitro-ui-renderer'
+import type { ViewSpec } from 'nitro-ui-renderer'
+import { StyleSheet, View, type StyleProp } from 'unistyles'
 
 import { useGestures, usePan } from '../../gestures'
 import { useMeasuredSize } from '../../hooks/useMeasuredSize'
 import { setTransform2D, useSharedValue, useViewDriver, withDecay } from '../../motion'
-import { mergeRefs, type Layout } from '../../ui'
+import { mergeRefs } from '../../ui'
 
 /**
  * A horizontally scrolling row (`<ScrollView horizontal>`): Android's native scroll view only scrolls
  * vertically, so the row is panned and flung with a decay on both platforms.
  */
-export function HorizontalScroll({ children, layout }: { children: ReactNode; layout?: Layout }) {
+export function HorizontalScroll({ children, style }: { children: ReactNode; style?: StyleProp }) {
   const [measureViewport, viewport] = useMeasuredSize()
   const [measureContent, content] = useMeasuredSize()
   const offset = useSharedValue(0)
@@ -28,14 +29,15 @@ export function HorizontalScroll({ children, layout }: { children: ReactNode; la
   const rowRef = useMemo(() => mergeRefs<ViewSpec>(measureContent, contentRef), [measureContent, contentRef])
 
   return (
-    <View
-      gestureRecognizers={gestures.gestureRecognizers}
-      layout={{ overflow: 'hidden', flexDirection: 'row', ...layout }}
-      ref={viewportRef}
-    >
-      <View layout={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }} ref={rowRef}>
+    <View gestureRecognizers={gestures.gestureRecognizers} ref={viewportRef} style={[styles.viewport, style]}>
+      <View ref={rowRef} style={styles.row}>
         {children}
       </View>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  viewport: { overflow: 'hidden', flexDirection: 'row' },
+  row: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+})

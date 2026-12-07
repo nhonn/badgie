@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { TouchTracker } from 'app-viewfx'
-import { AnimationCurve, TapGestureRecognizer, View, type StyleProps, type ViewSpec } from 'nitro-ui-renderer'
+import { AnimationCurve, TapGestureRecognizer, type ViewSpec } from 'nitro-ui-renderer'
+import { StyleSheet, View, type StyleProp } from 'unistyles'
 
 import { useReducedMotion } from '../../hooks/useAppState'
 import { NativeSprings, PRESS_IN_MS, PRESS_SCALE } from '../../theme/constants/motion'
-import type { Layout } from '../../ui'
 import { haptic } from '../../utils/haptics'
 
 export interface TactilePressableProps {
@@ -12,13 +12,11 @@ export interface TactilePressableProps {
   onPressIn?: () => void
   onPressOut?: () => void
   disabled?: boolean
-  /** Layout of the press target; applied to the scaling wrapper. */
-  layout?: Layout
-  style?: StyleProps
+  /** Style of the press target; applied to the scaling wrapper. */
+  style?: StyleProp
   children?: ReactNode
 }
 
-const disabledStyle: StyleProps = { opacity: 0.4 }
 /** A finger that travels this far is dragging something else (a ring, a table), not pressing. */
 const SLOP = 10
 
@@ -34,7 +32,6 @@ export function TactilePressable({
   onPressIn,
   onPressOut,
   disabled = false,
-  layout,
   style,
   children,
 }: TactilePressableProps) {
@@ -92,13 +89,12 @@ export function TactilePressable({
   )
 
   return (
-    <View
-      gestureRecognizers={native.recognizers}
-      layout={layout}
-      ref={ref}
-      style={disabled ? { ...style, ...disabledStyle } : style}
-    >
+    <View gestureRecognizers={native.recognizers} ref={ref} style={[style, disabled && styles.disabled]}>
       {children}
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  disabled: { opacity: 0.4 },
+})
