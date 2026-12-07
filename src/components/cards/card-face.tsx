@@ -334,10 +334,16 @@ function CardText({ card, k }: { card: Card; k: number }) {
   const preset = CARD_STYLE_PRESETS[card.style.preset]
   return (
     <>
-      <Text fontSize={32 * k} light numberOfLines={1} rawColor={preset.text}>
+      <Text fontSize={32 * k} light numberOfLines={1} iosRenderer="core-text" rawColor={preset.text}>
         {card.info.name}
       </Text>
-      <Text fontSize={15 * k} numberOfLines={1} rawColor={preset.text} style={{ opacity: 0.6 }}>
+      <Text
+        fontSize={15 * k}
+        numberOfLines={1}
+        iosRenderer="core-text"
+        rawColor={preset.text}
+        style={{ opacity: 0.6 }}
+      >
         {card.info.title}
       </Text>
     </>

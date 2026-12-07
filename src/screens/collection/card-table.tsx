@@ -50,7 +50,7 @@ export function CardTable({ order }: { order: string[] }) {
       <View gestureRecognizers={camera.viewport.gestureRecognizers} layout={fillLayout} ref={camera.viewport.ref}>
         <View layout={tableLayout} ref={camera.tableRef}>
           {/* The edge of the table: cards stop just inside it. */}
-          <Box borderColor="canvasBorder" layout={edgeLayout} style={{ cornerRadius: 48 }} />
+          <Box borderColor="borderChrome" layout={edgeLayout} style={{ cornerRadius: 48 }} />
           {order.map((id, index) => (
             <BoardCard id={id} index={index} key={id} onOpen={openShow} zoom={camera.zoom} />
           ))}
@@ -62,9 +62,9 @@ export function CardTable({ order }: { order: string[] }) {
       {/* Header and dock sit on their own over the table, so touches between them reach it. */}
       <Box gap={2} isUserInteractionEnabled={false} layout={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
         <Box align="center" direction="row" layout={{ height: 56 }}>
-          <Heading>{t('collection.title')}</Heading>
+          <Heading tone="themed">{t('collection.title')}</Heading>
         </Box>
-        <Text color="canvasTextMuted" variant="caption">
+        <Text color="textSecondary" variant="caption">
           {t('collection.summary', { count: order.length })}
         </Text>
       </Box>

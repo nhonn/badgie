@@ -17,13 +17,14 @@ export function CollectionScreen() {
   }
 
   return (
-    <Layout.Canvas>
+    <Layout.Canvas tone="stage">
       {order.length === 0 ? (
         <Box flex={1} justify="center">
           <EmptyState
             action={{ label: t('home.newCard'), onPress: handleNew }}
             message={t('collection.empty')}
             title={t('collection.emptyTitle')}
+            tone="themed"
           />
         </Box>
       ) : (

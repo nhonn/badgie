@@ -13,7 +13,7 @@ const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 
 
 /**
  * Screen frame for the design system: a living shader background, safe area, and the
- * 24-point side margins. `canvas` is always dark; `themed` follows the light/dark theme.
+ * 24-point side margins. `canvas` is always dark; `stage` and `themed` follow the light/dark theme.
  * Touches anywhere on the screen light the shader.
  */
 export const CanvasLayout: FC<CanvasLayoutProps> = ({
@@ -33,7 +33,7 @@ export const CanvasLayout: FC<CanvasLayoutProps> = ({
   return (
     <Box background={canvas ? 'canvasBackground' : 'backgroundPrimary'} flex={1} {...gestures}>
       {/* Themed screens carry more chrome, so their shader sits further back. */}
-      <Box layout={fillLayout} style={canvas ? undefined : { opacity: 0.6 }}>
+      <Box layout={fillLayout} style={tone === 'themed' ? { opacity: 0.6 } : undefined}>
         <ShaderCanvas layout={{ flex: 1 }} source={dark ? AURORA_SHADER : AURORA_LIGHT_SHADER} touch={touch} />
       </Box>
       <Box

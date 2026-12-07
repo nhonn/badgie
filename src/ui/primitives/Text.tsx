@@ -17,7 +17,10 @@ const FONTS = {
   headingItalic: frauncesItalic,
 } as const
 
-export type TextProps = Omit<NativeTextProps, 'color' | 'fontSize' | 'fontWeight' | 'lineHeight' | 'font'> & {
+// Distributes over the native props' renderer union so `iosRenderer="core-text"` still requires `numberOfLines={1}`.
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+export type TextProps = DistributiveOmit<NativeTextProps, 'color' | 'fontSize' | 'fontWeight' | 'lineHeight' | 'font'> & {
   /** `text-display`, `text-title`, `text-body`, `text-label`, `text-caption`. */
   variant?: TextVariant
   /** A theme color; defaults to `textPrimary`. */

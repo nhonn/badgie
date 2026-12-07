@@ -3,12 +3,13 @@ import { Fill, Shader } from 'nitro-ui-tgfx'
 
 import { AmbientBackdrop } from '../../components/cards/ambient-backdrop'
 import { CARD_STYLE_PRESETS } from '../../components/cards/card-styles'
-import { RING_STAGE_SHADER, type RingStageUniforms } from '../../components/shaders/ring-stage'
+import { RING_STAGE_LIGHT_SHADER, RING_STAGE_SHADER, type RingStageUniforms } from '../../components/shaders/ring-stage'
 import { useReducedMotion } from '../../hooks/useAppState'
 import { useWindowSize } from '../../hooks/useWindowSize'
 import { Easing, useFrameCallback, useNodeDriver, useSharedValue, withTiming, type SharedValue } from '../../motion'
 import { useScreenFocused } from '../../navigation/focus'
 import { CanvasColors } from '../../theme/constants/colors'
+import { useTheme } from '../../theme/hooks/useTheme'
 import type { CardStyleId } from '../../types/card'
 import { rgbOf } from '../../utils/color'
 
@@ -48,6 +49,7 @@ export function RingStage({
   drop: number
 }) {
   const { width, height } = useWindowSize()
+  const { theme, isDark } = useTheme()
   const focused = useScreenFocused()
   const reduceMotion = useReducedMotion()
   const time = useSharedValue(0)
@@ -92,9 +94,12 @@ export function RingStage({
   const shader = useNodeDriver(() => ({ uniforms: uniforms() }))
 
   return (
-    <AmbientBackdrop uri={uri}>
-      <Fill blendMode="screen">
-        <Shader ref={shader} source={RING_STAGE_SHADER} uniforms={uniforms()} />
+    <AmbientBackdrop
+      colors={{ raised: theme.colors.surface.elevated, background: theme.colors.background.primary }}
+      uri={uri}
+    >
+      <Fill blendMode={isDark ? 'screen' : 'multiply'}>
+        <Shader ref={shader} source={isDark ? RING_STAGE_SHADER : RING_STAGE_LIGHT_SHADER} uniforms={uniforms()} />
       </Fill>
     </AmbientBackdrop>
   )

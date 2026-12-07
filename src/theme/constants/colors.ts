@@ -121,7 +121,7 @@ export const TileTints = {
   neutral: '#3A4150',
 } as const
 
-/** The always-dark card canvas (home, editor, show). Identical in light and dark themes. */
+/** The always-dark card canvas (editor, show). Identical in light and dark themes; `fog` also tints the dark home ring. */
 export const CanvasColors = {
   background: Brand.ink,
   /** One step up from the background; the top of the fallback gradient. */

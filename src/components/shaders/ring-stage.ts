@@ -26,11 +26,12 @@ export type RingStageUniforms = {
 
 /**
  * The room the home ring floats in: haze at two depths that part as the ring turns, and a lit
- * floor that follows the camera. Light only, on black: drawn with a screen blend over the
- * backdrop, so black leaves it untouched. Two fbm calls of three octaves per pixel, and ten
- * motes while the ring is idle.
+ * floor that follows the camera. Two fbm calls of three octaves per pixel, and ten motes while
+ * the ring is idle.
+ * Dark: light only, on black, drawn with a screen blend over the backdrop, so black leaves it untouched.
+ * Light: the same light turned into plum shade, on white, drawn with a multiply blend, so white leaves it untouched.
  */
-export const RING_STAGE_SHADER = `
+const ringStageSksl = (light: boolean) => `
 uniform float2 uResolution;
 uniform float uTime;
 uniform float2 uCenter;
@@ -123,6 +124,15 @@ half4 main(float2 pos) {
     color += mix(glow, float3(0.88, 0.82, 0.95), 0.5) * light * uIdle;
   }
 
-  return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+${
+  light
+    ? `  float amount = clamp(dot(color, float3(0.333)) * 1.8, 0.0, 1.0);
+  float3 shade = mix(float3(0.357, 0.227, 0.549), uTint, 0.4);
+  return half4(half3(mix(float3(1.0), shade, amount)), 1.0);`
+    : '  return half4(half3(clamp(color, 0.0, 1.0)), 1.0);'
+}
 }
 `
+
+export const RING_STAGE_SHADER = ringStageSksl(false)
+export const RING_STAGE_LIGHT_SHADER = ringStageSksl(true)

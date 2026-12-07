@@ -9,9 +9,18 @@ import { CanvasColors } from '../../theme/constants/colors'
 const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
 const canvasLayout = { flex: 1 } as const
 
-// Blurred, darkened copy of a card image behind a dark screen; a plain gradient without one.
-// `children` are canvas nodes drawn over it, on the same canvas.
-export function AmbientBackdrop({ uri, children }: { uri: string | null; children?: ReactNode }) {
+// Blurred, veiled copy of a card image behind the screen; a plain gradient without one.
+// `colors` default to the always-dark canvas. `children` are canvas nodes drawn over it, on the same canvas.
+export function AmbientBackdrop({
+  uri,
+  colors = CanvasColors,
+  children,
+}: {
+  uri: string | null
+  /** `raised` tops the gradient; `background` is its foot and the veil over the image. */
+  colors?: { raised: string; background: string }
+  children?: ReactNode
+}) {
   const { width, height } = useWindowSize()
   // 48 px source: cheap to blur and already soft when stretched to the screen.
   const image = useCardImage(uri, 48)
@@ -21,7 +30,7 @@ export function AmbientBackdrop({ uri, children }: { uri: string | null; childre
       <Canvas composite="texture" layout={canvasLayout}>
         <Rect height={height} width={width} x={0} y={0}>
           <LinearGradient
-            colors={[CanvasColors.raised, CanvasColors.background]}
+            colors={[colors.raised, colors.background]}
             end={{ x: 0, y: height }}
             start={{ x: 0, y: 0 }}
           />
@@ -31,7 +40,7 @@ export function AmbientBackdrop({ uri, children }: { uri: string | null; childre
             <Blur blur={24} tileMode="clamp" />
           </TgfxImage>
         ) : null}
-        <Rect color={CanvasColors.background} height={height} opacity={0.55} width={width} x={0} y={0} />
+        <Rect color={colors.background} height={height} opacity={0.55} width={width} x={0} y={0} />
         {children}
       </Canvas>
     </View>
