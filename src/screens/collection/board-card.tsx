@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
-import { View, type ViewSpec } from 'nitro-ui-renderer'
+import { type ViewSpec } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { CardThumbnail, thumbnailRadius } from '../../components/cards/card-thumbnail'
 import { Reveal } from '../../components/common/reveal'
@@ -38,24 +39,6 @@ const MAX_LEAN = 12
 const MAX_STAGGER = 8
 
 const RADIUS = thumbnailRadius(BOARD_CARD_WIDTH)
-
-const slotLayout = {
-  position: 'absolute',
-  left: BOARD_HALF - BOARD_CARD_WIDTH / 2,
-  top: BOARD_HALF - BOARD_CARD_HEIGHT / 2,
-  width: BOARD_CARD_WIDTH,
-  height: BOARD_CARD_HEIGHT,
-} as const
-const restShadowStyle = {
-  cornerRadius: RADIUS,
-  boxShadow: [{ offsetX: 0, offsetY: 3, blurRadius: 8, color: `${Colors.black}59` }],
-}
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
-const liftShadowStyle = {
-  cornerRadius: RADIUS,
-  opacity: 0,
-  boxShadow: [{ offsetX: 0, offsetY: 18, blurRadius: 36, color: `${Colors.black}73` }],
-}
 
 interface BoardCardProps {
   id: string
@@ -170,13 +153,37 @@ function PlacedCard({ id, index, zoom, onOpen, placement }: BoardCardProps & { p
   })
 
   return (
-    <View gestureRecognizers={gestures.gestureRecognizers} layout={slotLayout} ref={ref}>
+    <View gestureRecognizers={gestures.gestureRecognizers} ref={ref} style={styles.slot}>
       <Reveal index={Math.min(index, MAX_STAGGER)}>
-        <View layout={fillLayout} ref={liftShadowRef} style={liftShadowStyle} />
-        <View style={restShadowStyle}>
+        <View ref={liftShadowRef} style={styles.liftShadow} />
+        <View style={styles.restShadow}>
           <CardThumbnail id={id} width={BOARD_CARD_WIDTH} />
         </View>
       </Reveal>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  slot: {
+    position: 'absolute',
+    left: BOARD_HALF - BOARD_CARD_WIDTH / 2,
+    top: BOARD_HALF - BOARD_CARD_HEIGHT / 2,
+    width: BOARD_CARD_WIDTH,
+    height: BOARD_CARD_HEIGHT,
+  },
+  restShadow: {
+    cornerRadius: RADIUS,
+    boxShadow: [{ offsetX: 0, offsetY: 3, blurRadius: 8, color: `${Colors.black}59` }],
+  },
+  liftShadow: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    cornerRadius: RADIUS,
+    opacity: 0,
+    boxShadow: [{ offsetX: 0, offsetY: 18, blurRadius: 36, color: `${Colors.black}73` }],
+  },
+})

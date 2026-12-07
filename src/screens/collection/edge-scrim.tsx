@@ -1,7 +1,8 @@
-import { View } from 'nitro-ui-renderer'
-import { Canvas, Fill, LinearGradient } from 'nitro-ui-tgfx'
+import { Fill, LinearGradient } from 'nitro-ui-tgfx'
+import { StyleSheet, View } from 'unistyles'
 
 import { useTheme } from '../../theme/hooks/useTheme'
+import { Canvas } from '../../ui'
 
 /**
  * The screen's background fading into the table from the top edge, so the header stays readable
@@ -14,8 +15,8 @@ export function EdgeScrim({ height, bleed }: { height: number; bleed: number }) 
   const clear = `${background}00`
 
   return (
-    <View isUserInteractionEnabled={false} layout={{ position: 'absolute', left: 0, right: 0, top: -bleed, height }}>
-      <Canvas composite="texture" layout={{ flex: 1 }}>
+    <View isUserInteractionEnabled={false} style={styles.scrim(bleed, height)}>
+      <Canvas composite="texture" style={styles.canvas}>
         <Fill>
           <LinearGradient
             colors={[solid, solid, clear]}
@@ -28,3 +29,8 @@ export function EdgeScrim({ height, bleed }: { height: number; bleed: number }) 
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  scrim: (bleed: number, height: number) => ({ position: 'absolute', left: 0, right: 0, top: -bleed, height }),
+  canvas: { flex: 1 },
+})
