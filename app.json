@@ -1,5 +1,8 @@
 {
   "name": "Badgie",
   "modules": ["Modules/*"],
-  "layoutEngine": "nitro-ui-layout-yoga"
+  "layoutEngine": "nitro-ui-layout-yoga",
+  "bundler": {
+    "plugins": ["unistyles/bundler"]
+  }
 }

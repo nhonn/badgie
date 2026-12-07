@@ -1,13 +1,12 @@
 import { useMemo } from 'react'
 import { Platform } from 'nitro-ui-core'
-import { TapGestureRecognizer, View } from 'nitro-ui-renderer'
+import { TapGestureRecognizer } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { CardEditorScreen } from '../screens/card-editor'
 import { ShowCardScreen } from '../screens/show-card'
 import { useStore } from '../stores/create-store'
 import { OverlayEntryContext, overlayStore } from './overlays'
-
-const fillLayout = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const
 
 /** Draws the open card overlays over the navigator, newest on top. */
 export function OverlayHost() {
@@ -19,7 +18,7 @@ export function OverlayHost() {
   return (
     <>
       {entries.map((entry) => (
-        <View gestureRecognizers={blockers} key={entry.key} layout={fillLayout}>
+        <View gestureRecognizers={blockers} key={entry.key} style={StyleSheet.absoluteFill}>
           <OverlayEntryContext.Provider value={entry.key}>
             {entry.kind === 'show' ? (
               <ShowCardScreen cardId={entry.cardId} />

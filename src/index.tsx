@@ -1,10 +1,12 @@
-import { Application, renderRoot, ViewController, Window } from 'nitro-ui-renderer'
+import './unistyles'
+import { Application, ViewController, Window } from 'nitro-ui-renderer'
+import { renderRoot } from 'unistyles'
 
 import { App } from './App'
 import { startErrorReporting } from './errorReporting'
 import { getStoredLanguagePreference, initializeI18n } from './i18n'
 import { settingsStore } from './stores/settings'
-import { applyNativeColorScheme, useThemeStore } from './theme'
+import { applyNativeColorScheme } from './theme'
 import { logger } from './utils/logger'
 import { initializeRevenueCat } from './utils/revenuecat'
 import { setDisplayScale } from './utils/screen'
@@ -19,14 +21,8 @@ Application.registerRoot((scene) => {
   const controller = new ViewController()
   const window = new Window(scene, controller)
   setDisplayScale(window.screen.displayScale)
-  // Follows the system scheme before the first frame. UIKit may only report it once the window is visible;
-  // `useSystemThemeTracking` applies it after mount in that case.
+  // Native chrome follows the in-app theme choice before the first frame; Unistyles follows the system scheme itself.
   applyNativeColorScheme()
-  try {
-    useThemeStore.getState().updateTheme()
-  } catch (error) {
-    logger.warn('System color scheme not available yet:', error)
-  }
   renderRoot(<App />, controller)
   return window
 })

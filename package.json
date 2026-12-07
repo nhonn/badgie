@@ -1,8 +1,10 @@
 {
   "dependencies": {
     "@react-navigation/core": "7.24.0",
+    "app-device": "workspace:*",
     "app-errorreporting": "workspace:*",
     "app-purchases": "workspace:*",
+    "app-viewfx": "workspace:*",
     "i18next": "27.2.10",
     "nanalytics": "0.1.0",
     "nitro-mmkv": "0.4.0",
@@ -16,8 +18,7 @@
     "react": "19.3.0",
     "react-hook-form": "7.92.0",
     "react-i18next": "18.0.3",
-    "app-device": "workspace:*",
-    "app-viewfx": "workspace:*"
+    "unistyles": "^0.1.0"
   },
   "workspaces": [
     "Modules/*"

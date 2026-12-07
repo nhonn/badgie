@@ -8,6 +8,7 @@ import type { Opacity } from '../constants/opacity'
 import type { Shadows } from '../constants/shadows'
 import type { Spacing } from '../constants/spacing'
 import type { Typography } from '../constants/typography'
+import type { Palette } from '../palette'
 
 // Base theme mode
 export type ThemeMode = 'light' | 'dark'
@@ -101,6 +102,7 @@ export interface ColorScheme {
 export interface Theme {
   mode: ThemeMode
   colors: ColorScheme
+  palette: Palette
   typography: typeof Typography
   spacing: typeof Spacing
   borderRadius: typeof BorderRadius

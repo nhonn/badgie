@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavigationContainer } from 'nitro-ui-navigation'
-import { View } from 'nitro-ui-renderer'
+import { StyleSheet, View } from 'unistyles'
 
 import { ErrorBoundary } from './components/common/error-boundary'
 import { ToastHost } from './components/common/toast'
@@ -9,9 +9,7 @@ import { OverlayHost } from './navigation/OverlayHost'
 import { flushPendingNavigation, navigationRef } from './navigation/root'
 import { RootNavigator } from './navigation/RootNavigator'
 import { trackScreen } from './screenTracking'
-import { useSystemThemeTracking } from './theme'
-
-const rootLayout = { flex: 1 } as const
+import { applyNativeColorScheme } from './theme'
 
 const onRouteChange = () => trackScreen(navigationRef.getCurrentRoute()?.name)
 
@@ -21,12 +19,13 @@ const onReady = () => {
 }
 
 export function App() {
-  useSystemThemeTracking()
+  // UIKit may only take the scheme once the window is visible.
+  useEffect(applyNativeColorScheme, [])
   useEffect(startLinking, [])
 
   return (
     <ErrorBoundary>
-      <View layout={rootLayout}>
+      <View style={styles.root}>
         <NavigationContainer onReady={onReady} onStateChange={onRouteChange} ref={navigationRef}>
           <RootNavigator />
         </NavigationContainer>
@@ -36,3 +35,7 @@ export function App() {
     </ErrorBoundary>
   )
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+})

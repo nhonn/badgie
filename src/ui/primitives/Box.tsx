@@ -1,34 +1,32 @@
-import { useMemo, type Ref } from 'react'
-import { View, type StyleProps, type ViewProps, type ViewRef } from 'nitro-ui-renderer'
+import { useMemo } from 'react'
+import type { View as NitroView } from 'nitro-ui-renderer'
+import { StyleSheet, View, type StrictStyle, type StyleProp, type UnistylesProps } from 'unistyles'
 
 import { BorderRadius } from '../../theme/constants/border-radius'
 import { Spacing } from '../../theme/constants/spacing'
-import { useColors, type ColorKey } from '../colors'
-import { compose, type Layout } from '../compose'
+import type { ColorKey } from '../../theme/palette'
 
 export type SpaceToken = keyof typeof Spacing
 export type RadiusToken = keyof typeof BorderRadius
 
-export type BoxProps = Omit<ViewProps, 'layout' | 'style'> & {
-  ref?: Ref<ViewRef>
+export type BoxProps = Omit<UnistylesProps<typeof NitroView>, 'layout' | 'style'> & {
   flex?: number
-  direction?: Layout['flexDirection']
-  align?: Layout['alignItems']
-  justify?: Layout['justifyContent']
+  direction?: StrictStyle['flexDirection']
+  align?: StrictStyle['alignItems']
+  justify?: StrictStyle['justifyContent']
   wrap?: boolean
   /** Steps of the spacing scale: `4` is 16 points, as Tailwind's `gap-4`. */
   gap?: SpaceToken
   padding?: SpaceToken
   paddingX?: SpaceToken
   paddingY?: SpaceToken
+  /** A theme color; follows theme changes without a render. */
   background?: ColorKey
   borderColor?: ColorKey
   borderWidth?: number
   radius?: RadiusToken
-  /** Raw layout merged last. */
-  layout?: Layout
-  /** Raw style merged last. */
-  style?: StyleProps
+  /** Unistyles styles applied over the tokens. */
+  style?: StyleProp
 }
 
 const space = (token: SpaceToken | undefined) => (token === undefined ? undefined : Spacing[token])
@@ -48,14 +46,11 @@ export function Box({
   borderColor,
   borderWidth,
   radius,
-  layout,
   style,
   children,
   ...rest
 }: BoxProps) {
-  const colors = useColors()
-
-  const tokenLayout = useMemo<Layout | undefined>(() => {
+  const tokens = useMemo<StrictStyle | undefined>(() => {
     if (
       flex === undefined &&
       direction === undefined &&
@@ -66,7 +61,8 @@ export function Box({
       padding === undefined &&
       paddingX === undefined &&
       paddingY === undefined &&
-      borderWidth === undefined
+      borderWidth === undefined &&
+      radius === undefined
     ) {
       return undefined
     }
@@ -81,21 +77,22 @@ export function Box({
       paddingHorizontal: space(paddingX),
       paddingVertical: space(paddingY),
       borderWidth,
-    }
-  }, [flex, direction, align, justify, wrap, gap, padding, paddingX, paddingY, borderWidth])
-
-  const tokenStyle = useMemo<StyleProps | undefined>(() => {
-    if (background === undefined && radius === undefined && borderColor === undefined) return undefined
-    return {
-      background: background === undefined ? undefined : colors[background],
       cornerRadius: radius === undefined ? undefined : BorderRadius[radius],
-      borderColor: borderColor === undefined ? undefined : colors[borderColor],
     }
-  }, [colors, background, radius, borderColor])
+  }, [flex, direction, align, justify, wrap, gap, padding, paddingX, paddingY, borderWidth, radius])
+
+  const colors = background === undefined && borderColor === undefined ? undefined : styles.colors(background, borderColor)
 
   return (
-    <View {...rest} layout={compose(tokenLayout, layout)} style={compose(tokenStyle, style)}>
+    <View {...rest} style={[tokens, colors, style]}>
       {children}
     </View>
   )
 }
+
+const styles = StyleSheet.create((theme) => ({
+  colors: (background: ColorKey | undefined, borderColor: ColorKey | undefined) => ({
+    background: background === undefined ? undefined : theme.palette[background],
+    borderColor: borderColor === undefined ? undefined : theme.palette[borderColor],
+  }),
+}))

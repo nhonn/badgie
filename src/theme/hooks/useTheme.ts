@@ -1,16 +1,10 @@
-import { useThemeStore } from '../stores/useThemeStore'
+import { useUnistyles } from 'unistyles'
 
-/** The resolved theme and its mode actions. */
+/**
+ * The current theme, for values a StyleSheet cannot carry (native props, shader colors).
+ * Re-renders on a theme change; prefer `StyleSheet.create`, which updates views without a render.
+ */
 export function useTheme() {
-  const store = useThemeStore()
-
-  return {
-    theme: store.theme,
-    mode: store.mode,
-    isDark: store.mode === 'dark',
-    setMode: store.setMode,
-    toggleMode: store.toggleMode,
-    resetMode: store.resetMode,
-    setConfig: store.setConfig,
-  }
+  const { theme } = useUnistyles()
+  return { theme, isDark: theme.mode === 'dark' }
 }

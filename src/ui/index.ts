@@ -1,5 +1,5 @@
-export { flattenColors, useColors, type ColorKey, type Colors } from './colors'
-export { compose, type Layout } from './compose'
+export type { ColorKey } from '../theme/palette'
+export { Canvas } from './canvas'
 export { Box, type BoxProps, type RadiusToken, type SpaceToken } from './primitives/Box'
 export { Text, type TextProps, type TextVariant } from './primitives/Text'
 export { mergeRefs } from './merge-refs'
