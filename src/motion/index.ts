@@ -10,7 +10,7 @@ export {
   type SpringConfig,
   type TimingConfig,
 } from './animations'
-export { cancelAnimation, makeMutable, type FrameInfo, type SharedValue } from './frame'
+export { cancelAnimation, frameSlot, makeMutable, type FrameInfo, type SharedValue } from './frame'
 export {
   useAnimatedReaction,
   useDerivedValue,

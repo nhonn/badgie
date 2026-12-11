@@ -39,6 +39,8 @@ const FOIL_FRAME_MS = 32
 const LIGHT_REST = { x: 0.5, y: 0.3 }
 /** How far across the card a full tilt of the phone carries the light. */
 const LIGHT_REACH = 0.4
+/** Least move of the light, as a share of the card, that redraws the foil: a point or so, under the sensor's jitter. */
+const LIGHT_STEP = 0.004
 
 /** A finger on the card, for the foil to follow: the light goes where it presses. */
 export interface CardLight {
@@ -199,7 +201,8 @@ function AnimatedCardCanvas({ active, light, ...props }: CardCanvasProps & { act
     const y = light ? tiltY + (light.y.get() / height - tiltY) * press : tiltY
     const shine = stamped ? 1 : press
 
-    if (lightX.get() === x && lightY.get() === y && amount.get() === shine) {
+    // A phone lying still still jitters the sensor: only a visible move of the light redraws the card.
+    if (Math.abs(lightX.get() - x) < LIGHT_STEP && Math.abs(lightY.get() - y) < LIGHT_STEP && amount.get() === shine) {
       return
     }
     lightX.set(x)

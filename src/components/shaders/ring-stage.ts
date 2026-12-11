@@ -1,4 +1,7 @@
-/** Uniforms of `RING_STAGE_SHADER`; every one is referenced by the shader, or the GPU compiler would prune it. */
+type Vec4 = [number, number, number, number]
+type MoteIndex = 0 | 1 | 2 | 3 | 4
+
+/** Uniforms of `RING_STAGE_SHADER`; every one is referenced by the shader, or the GPU compiler would prune it. 15 floats. */
 export type RingStageUniforms = {
   /** Canvas size in points. */
   uResolution: [number, number]
@@ -25,9 +28,88 @@ export type RingStageUniforms = {
 }
 
 /**
+ * Uniforms of `RING_STAGE_MOTES_SHADER`: one group of motes, from `ringStageMotes`. 20 floats.
+ * Each mote is its position in floor points, glow size and shine.
+ */
+export type RingStageMoteUniforms = { [K in `uMote${MoteIndex}`]: Vec4 }
+
+/** Motes per child shader. A node handle pools 32 uniform floats; all ten motes are 40, so they ride in two children. */
+const GROUP_SIZE = 5
+const MOTE_GROUPS = 2
+const MOTE_COUNT = GROUP_SIZE * MOTE_GROUPS
+
+function hash(x: number, y: number): number {
+  const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+  return value - Math.floor(value)
+}
+
+/** What sets each mote apart, drawn once from its seed: where it starts round the ring and in its life, and how fast it moves. */
+const MOTES = Array.from({ length: MOTE_COUNT }, (_, i) => {
+  const seed = i * 7.31
+  return {
+    seed,
+    turn: hash(seed, 1) * 2 * Math.PI,
+    turnSpeed: 0.04 + 0.05 * hash(seed, 2),
+    life: hash(seed, 3),
+    lifeSpeed: 0.015 + 0.015 * hash(seed, 4),
+    orbit: 0.5 + hash(seed, 5),
+  }
+})
+
+/**
+ * Where one group of the idle motes stands at `time`. They are the same for every pixel, so they are
+ * worked out here once a frame instead of by the shader at each of the screen's millions of pixels.
+ */
+export function ringStageMotes(group: number, time: number, radius: number, tilt: number, drop: number) {
+  const squash = Math.max(Math.sin(tilt), 0.05)
+  const rise = Math.cos(tilt) * drop * 2.4
+  const motes = {} as RingStageMoteUniforms
+  MOTES.slice(group * GROUP_SIZE, (group + 1) * GROUP_SIZE).forEach((mote, i) => {
+    const turn = mote.turn + time * mote.turnSpeed
+    const life = (mote.life + time * mote.lifeSpeed) % 1
+    const orbit = radius * mote.orbit
+    // Nearer motes are lower on the floor's ellipse and larger.
+    const depth = Math.sin(turn)
+    // Each one fades in at the floor and out at the top, and glimmers on its own beat.
+    const shine = Math.sin(Math.PI * life) * (0.4 + 0.15 * Math.sin(time * 0.7 + mote.seed))
+    motes[`uMote${i as MoteIndex}`] = [
+      orbit * Math.cos(turn),
+      orbit * depth * squash - rise * life,
+      2.75 + 1.25 * depth,
+      shine,
+    ]
+  })
+  return motes
+}
+
+/**
+ * One group of motes: their summed glow at a floor point, in red. The ring stage samples it at
+ * floor coordinates, not screen ones.
+ */
+export const RING_STAGE_MOTES_SHADER = `
+${Array.from({ length: GROUP_SIZE }, (_, i) => `uniform float4 uMote${i};`).join('\n')}
+
+// One mote's glow at a point on the floor.
+float mote(float2 at, float4 m) {
+  float2 away = (at - m.xy) / m.z;
+  float spread = dot(away, away);
+  // Further out the glow is under a thousandth: most of the screen skips both exps.
+  if (spread > 60.0) {
+    return 0.0;
+  }
+  return (exp(-spread) + 0.2 * exp(-spread * 0.1)) * m.w;
+}
+
+half4 main(float2 at) {
+  float light = ${Array.from({ length: GROUP_SIZE }, (_, i) => `mote(at, uMote${i})`).join(' + ')};
+  return half4(light, 0.0, 0.0, 1.0);
+}
+`
+
+/**
  * The room the home ring floats in: haze at two depths that part as the ring turns, and a lit
  * floor that follows the camera. Two fbm calls of three octaves per pixel, and ten motes while
- * the ring is idle.
+ * the ring is idle, drawn by two `RING_STAGE_MOTES_SHADER` children in declaration order.
  * Dark: light only, on black, drawn with a screen blend over the backdrop, so black leaves it untouched.
  * Light: the same light turned into plum shade, on white, drawn with a multiply blend, so white leaves it untouched.
  */
@@ -43,6 +125,8 @@ uniform float uRoll;
 uniform float uRush;
 uniform float3 uTint;
 uniform float uIdle;
+uniform shader uMotesA;
+uniform shader uMotesB;
 
 float hash(float2 p) {
   return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
@@ -107,20 +191,7 @@ half4 main(float2 pos) {
     float behind = fract((uTime * 0.3 - around) / 6.2831853);
     float tail = smoothstep(0.0, 0.04, behind) * pow(1.0 - behind, 5.0);
     float light = exp(-edge * edge) * tail * lit * 0.3;
-    for (int i = 0; i < 10; i++) {
-      float seed = float(i) * 7.31;
-      float turn = hash(float2(seed, 1.0)) * 6.2831853 + uTime * (0.04 + 0.05 * hash(float2(seed, 2.0)));
-      float life = fract(hash(float2(seed, 3.0)) + uTime * (0.015 + 0.015 * hash(float2(seed, 4.0))));
-      float orbit = uRadius * (0.5 + hash(float2(seed, 5.0)));
-      // Nearer motes are lower on the floor's ellipse and larger.
-      float depth = sin(turn);
-      float2 mote = float2(orbit * cos(turn), orbit * depth * squash - cos(uTilt) * uDrop * 2.4 * life);
-      float2 away = (onFloor - mote) / (2.75 + 1.25 * depth);
-      float spread = dot(away, away);
-      // Each one fades in at the floor and out at the top, and glimmers on its own beat.
-      float shine = sin(3.14159 * life) * (0.4 + 0.15 * sin(uTime * 0.7 + seed));
-      light += (exp(-spread) + 0.2 * exp(-spread * 0.1)) * shine;
-    }
+    light += uMotesA.eval(onFloor).r + uMotesB.eval(onFloor).r;
     color += mix(glow, float3(0.88, 0.82, 0.95), 0.5) * light * uIdle;
   }
 

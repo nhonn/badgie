@@ -150,6 +150,15 @@ export function addFrameCallback(callback: FrameCallback): () => void {
   }
 }
 
+/**
+ * Which 1/`fps`-second slot of the frame clock `timestamp` falls in. A clock that steps only when its
+ * slot changes runs at `fps`, and clocks throttled to the same rate step on the same frames, so what
+ * they move redraws once per slot rather than once per clock.
+ */
+export function frameSlot(timestamp: number, fps: number): number {
+  return Math.floor((timestamp * fps) / 1000)
+}
+
 export function addFlusher(kind: keyof typeof flushers, update: () => void): () => void {
   flushers[kind].add(update)
   return () => {
