@@ -1,5 +1,7 @@
 package com.margelo.nitro.app.device
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
@@ -11,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
 import java.util.Locale
@@ -68,6 +71,18 @@ class HybridNativeApp : HybridNativeAppSpec() {
 
     override fun setURLListener(listener: Callback<(url: String) -> Unit>?) {
       IncomingLinks.listener = listener?.let { callback -> { url: String -> callback.callAndForget(url) } }
+    }
+
+    override fun openURL(url: String): Promise<Unit> {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme())
+      // The application context has no task of its own to open the other app in.
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      return try {
+        context.startActivity(intent)
+        Promise.resolved(Unit)
+      } catch (error: ActivityNotFoundException) {
+        Promise.rejected(IllegalArgumentException("No app could open $url.", error))
+      }
     }
 
     private fun observeIfNeeded() {

@@ -52,6 +52,15 @@ final class HybridNativeApp: HybridNativeAppSpec {
     IncomingLinks.setListener(listener.map { listener in { url in listener.callAndForget(url) } })
   }
 
+  static func openURL(url: String) throws -> any Promise<Void> {
+    guard let target = URL(string: url) else { throw RuntimeError("\(url) is not a valid URL.") }
+    let promise: any Promise<Void> = .pending()
+    UIApplication.shared.open(target) { opened in
+      if opened { promise.resolve() } else { promise.reject(error: RuntimeError("No app could open \(url).")) }
+    }
+    return promise
+  }
+
   private static func observeIfNeeded() {
     guard observers.isEmpty else { return }
     let center = NotificationCenter.default

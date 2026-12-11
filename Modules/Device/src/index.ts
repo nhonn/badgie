@@ -101,4 +101,5 @@ export const App = {
   addReduceMotionListener: fanOut<[boolean]>((listener) => NativeApp.setReduceMotionListener(listener)),
   takeInitialURL: (): string | undefined => NativeApp.takeInitialURL(),
   addURLListener: fanOut<[string]>((listener) => NativeApp.setURLListener(listener)),
+  openURL: (url: string): Promise<void> => NativeApp.openURL(url),
 }

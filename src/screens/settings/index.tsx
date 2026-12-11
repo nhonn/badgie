@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { App } from 'app-device'
 import { hasActiveEntitlement } from 'app-purchases'
 import { Spinner } from 'app-viewfx'
-import { Linking, Platform } from 'nitro-ui-core'
+import { Platform } from 'nitro-ui-core'
 import { useNavigation } from 'nitro-ui-navigation'
 import { ScrollView, ScrollViewContent, StyleSheet } from 'unistyles'
 
@@ -283,7 +283,7 @@ export function SettingsScreen() {
   const handleOpenUrl = useCallback(
     async (url: string, errorMessage: string) => {
       try {
-        await Linking.openURL(url)
+        await App.openURL(url)
       } catch (error) {
         logger.error('Failed to open URL:', error)
         showToast(errorMessage)

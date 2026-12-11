@@ -20,4 +20,6 @@ export declare class NativeApp extends HybridObject {
   /** The URL that launched the app, returned once. */
   static takeInitialURL(): string | undefined
   static setURLListener(listener: ((url: string) => void) | undefined): void
+  /** Opens a URL in the app that handles it, such as the browser for `https`. Rejects when no app can open it. */
+  static openURL(url: string): Promise<void>
 }

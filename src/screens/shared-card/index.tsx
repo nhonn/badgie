@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Linking } from 'nitro-ui-core'
+import { App } from 'app-device'
 import { useNavigation, useRoute } from 'nitro-ui-navigation'
 import { Image, StyleSheet } from 'unistyles'
 
@@ -45,7 +45,7 @@ export function SharedCardScreen() {
 
   const handleBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs' as never))
   const report = () =>
-    Linking.openURL(reportMailto(shareId, url)).catch((error: unknown) => logger.error('Failed to open report:', error))
+    App.openURL(reportMailto(shareId, url)).catch((error: unknown) => logger.error('Failed to open report:', error))
 
   return (
     <Layout.Canvas>
