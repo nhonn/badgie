@@ -1,12 +1,26 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Fill, Shader } from 'nitro-ui-tgfx'
 
 import { AmbientBackdrop } from '../../components/cards/ambient-backdrop'
 import { CARD_STYLE_PRESETS } from '../../components/cards/card-styles'
-import { RING_STAGE_LIGHT_SHADER, RING_STAGE_SHADER, type RingStageUniforms } from '../../components/shaders/ring-stage'
+import {
+  RING_STAGE_LIGHT_SHADER,
+  RING_STAGE_MOTES_SHADER,
+  RING_STAGE_SHADER,
+  ringStageMotes,
+  type RingStageUniforms,
+} from '../../components/shaders/ring-stage'
 import { useReducedMotion } from '../../hooks/useAppState'
 import { useWindowSize } from '../../hooks/useWindowSize'
-import { Easing, useFrameCallback, useNodeDriver, useSharedValue, withTiming, type SharedValue } from '../../motion'
+import {
+  Easing,
+  frameSlot,
+  useFrameCallback,
+  useNodeDriver,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from '../../motion'
 import { useScreenFocused } from '../../navigation/focus'
 import { CanvasColors } from '../../theme/constants/colors'
 import { useTheme } from '../../theme/hooks/useTheme'
@@ -24,6 +38,11 @@ export interface RingPose {
 }
 
 const TINT_MS = 600
+/**
+ * Frames a second of the idle show, for the ring and its room alike. It drifts slowly, so a quarter
+ * of a 120 Hz display's frames is plenty, and the full-screen haze is the costliest thing on screen.
+ */
+export const IDLE_FPS = 30
 
 /**
  * Backdrop of the home ring: the blurred card image, with haze and a lit floor over it that
@@ -34,6 +53,7 @@ export function RingStage({
   preset,
   pose,
   idle,
+  still,
   centerY,
   drop,
 }: {
@@ -43,6 +63,8 @@ export function RingStage({
   pose: SharedValue<RingPose>
   /** How far into its idle show the ring is, 0 to 1. */
   idle: SharedValue<number>
+  /** True once the idle show has wound down: the haze stops drifting until the ring is touched. */
+  still: boolean
   /** Height of the ring's centre in window points. */
   centerY: number
   /** Distance from the ring's centre down to the foot of its cards. */
@@ -58,13 +80,23 @@ export function RingStage({
   const tintG = useSharedValue(green)
   const tintB = useSharedValue(blue)
 
+  const clockState = useRef({ pending: 0, slot: -1 })
   const clock = useFrameCallback((frame) => {
-    time.set(time.get() + (frame.timeSincePreviousFrame ?? 0) / 1000)
+    const state = clockState.current
+    state.pending += frame.timeSincePreviousFrame ?? 0
+    // While the ring idles the haze steps with it, IDLE_FPS times a second on the same frames.
+    if (idle.get() > 0) {
+      const slot = frameSlot(frame.timestamp, IDLE_FPS)
+      if (slot === state.slot) return
+      state.slot = slot
+    }
+    time.set(time.get() + state.pending / 1000)
+    state.pending = 0
   }, false)
 
   useEffect(() => {
-    clock.setActive(focused && !reduceMotion)
-  }, [clock, focused, reduceMotion])
+    clock.setActive(focused && !reduceMotion && !still)
+  }, [clock, focused, reduceMotion, still])
 
   // The room takes the new front card's colour slowly; under Reduce Motion it is simply there.
   useEffect(() => {
@@ -92,6 +124,13 @@ export function RingStage({
     }
   }
   const shader = useNodeDriver(() => ({ uniforms: uniforms() }))
+  // A handle pools 32 uniform floats, so the motes ride in child shaders with handles of their own.
+  const motes = (group: number) => {
+    const now = pose.get()
+    return ringStageMotes(group, time.get(), now.radius, now.tilt, drop)
+  }
+  const motesA = useNodeDriver(() => ({ uniforms: motes(0) }))
+  const motesB = useNodeDriver(() => ({ uniforms: motes(1) }))
 
   return (
     <AmbientBackdrop
@@ -99,7 +138,10 @@ export function RingStage({
       uri={uri}
     >
       <Fill blendMode={isDark ? 'screen' : 'multiply'}>
-        <Shader ref={shader} source={isDark ? RING_STAGE_SHADER : RING_STAGE_LIGHT_SHADER} uniforms={uniforms()} />
+        <Shader ref={shader} source={isDark ? RING_STAGE_SHADER : RING_STAGE_LIGHT_SHADER} uniforms={uniforms()}>
+          <Shader ref={motesA} source={RING_STAGE_MOTES_SHADER} uniforms={motes(0)} />
+          <Shader ref={motesB} source={RING_STAGE_MOTES_SHADER} uniforms={motes(1)} />
+        </Shader>
       </Fill>
     </AmbientBackdrop>
   )

@@ -17,6 +17,7 @@ import { useWindowSize } from '../../hooks/useWindowSize'
 import {
   Easing,
   Extrapolation,
+  frameSlot,
   interpolate,
   setMatrix,
   setTransform2D,
@@ -26,7 +27,6 @@ import {
   useFrameCallback,
   useSharedValue,
   useViewDriver,
-  withRepeat,
   withSpring,
   withTiming,
   type SharedValue,
@@ -39,7 +39,7 @@ import { Springs } from '../../theme/constants/motion'
 import { useTheme } from '../../theme/hooks/useTheme'
 import { Box, mergeRefs } from '../../ui'
 import { haptic } from '../../utils/haptics'
-import { RingStage, type RingPose } from './ring-stage'
+import { IDLE_FPS, RingStage, type RingPose } from './ring-stage'
 
 const TURN = 2 * Math.PI
 /** How far above the ring the camera starts, and the range a vertical drag can move it; it stays where it is left. */
@@ -71,13 +71,17 @@ const BACK_DIM = 0.62
 const CARD_RADIUS = 28
 /** Height of everything that is not the ring: the header and breathing room. */
 const CHROME_HEIGHT = 120
-/** How long the ring waits untouched before it starts turning on its own, and how long it takes to get up to speed. */
+/** How long the ring waits untouched before it starts turning on its own, and how long it takes to get up to speed, or back to rest. */
 const IDLE_DELAY_MS = 3000
 const IDLE_RAMP_MS = 4000
+/** How long the idle show runs before it winds down, so a phone left on this screen goes still and cool. */
+const IDLE_SHOW_MS = 60000
 /** How long the idle show takes to fade once the ring is touched. */
 const IDLE_FADE_MS = 600
 /** Radians a second the idle ring turns: a full turn in about a minute. */
 const IDLE_SPEED = 0.1
+/** The ring hovers: it rises for this long, then sinks for as long. */
+const HOVER_MS = 3600
 /** Fewer cards than this cannot enclose a circle; they stand in a row and swipe sideways instead. */
 const RING_MIN_CARDS = 3
 /** Carousel card width relative to the screen, and spacing between card centres relative to the card. */
@@ -92,6 +96,23 @@ const CAROUSEL_GIVE = 0.3
 /** The idle camera rises and falls this far, more slowly than the ring hovers. */
 const IDLE_BREATH = (3 * Math.PI) / 180
 const IDLE_BREATH_SECONDS = 19
+
+/**
+ * Seconds at full idle speed the ring has turned through `since` ms into the idle show: the integral of
+ * its speed, which eases up, holds, then eases back down, so the ring starts and stops without a jolt.
+ */
+function idleTurn(since: number) {
+  const ramp = IDLE_RAMP_MS / 1000
+  if (since < IDLE_RAMP_MS) {
+    const up = since / IDLE_RAMP_MS
+    return ramp * (up ** 3 - up ** 4 / 2)
+  }
+  if (since <= IDLE_SHOW_MS) {
+    return since / 1000 - ramp / 2
+  }
+  const down = Math.min((since - IDLE_SHOW_MS) / IDLE_RAMP_MS, 1)
+  return IDLE_SHOW_MS / 1000 - ramp / 2 + ramp * (down - down ** 3 + down ** 4 / 2)
+}
 
 interface RingGeometry {
   count: number
@@ -302,6 +323,10 @@ export function HomeScreen() {
   const idleSpin = useSharedValue(0)
   const idleTilt = useSharedValue(REST_TILT)
   const motion: RingMotion = { spin, tilt, speed }
+  /** True once the idle show has wound down: nothing on the screen moves until it is touched. */
+  const [resting, setResting] = useState(false)
+  /** Frame time not yet stepped, the IDLE_FPS slot last stepped, and how far into its hover the ring is and how high it swings. */
+  const clockState = useRef({ pending: 0, slot: -1, hover: 0, hoverReach: 1 })
 
   /** Front index and card count the ring was last turned for. */
   const shownRef = useRef({ index: 0, count })
@@ -328,40 +353,68 @@ export function HomeScreen() {
     quiet.set(0)
   }, [selectedIndex, count, step, spin, lastSpin, quiet])
 
-  // Left alone, the ring turns slowly by itself and the camera breathes; any touch takes it back.
+  // Left alone, the ring turns slowly by itself and the camera breathes; any touch takes it back. After
+  // IDLE_SHOW_MS it all winds down and the ring settles on a card, so the screen can stop drawing.
   // Then measures how fast the ring is turning, whatever is turning it: the finger, a glide, a spring or the idle turn.
   const ringClock = useFrameCallback((frame) => {
-    const elapsed = frame.timeSincePreviousFrame
+    const state = clockState.current
+    state.pending += frame.timeSincePreviousFrame ?? 0
+    // The idle show steps IDLE_FPS times a second, on the same frames as the room behind it.
+    if (quiet.get() > IDLE_DELAY_MS) {
+      const slot = frameSlot(frame.timestamp, IDLE_FPS)
+      if (slot === state.slot) return
+      state.slot = slot
+    }
+    const elapsed = state.pending
+    state.pending = 0
     if (elapsed) {
       const before = quiet.get()
       const waited = held.get() ? 0 : before + elapsed
       quiet.set(waited)
       const since = waited - IDLE_DELAY_MS
+      let reach = 1
       if (since > 0) {
         if (before <= IDLE_DELAY_MS) {
           idleSpin.set(spin.get())
           idleTilt.set(tilt.get())
         }
-        const ramp = Math.min(since / IDLE_RAMP_MS, 1)
-        const eased = ramp * ramp * (3 - 2 * ramp)
-        const seconds = since / 1000
-        const rampSeconds = IDLE_RAMP_MS / 1000
-        idle.set(eased)
+        // Both ramps are smoothsteps; the spin follows them through `idleTurn`.
+        const rampUp = Math.min(since / IDLE_RAMP_MS, 1)
+        const rampDown = Math.min(Math.max((since - IDLE_SHOW_MS) / IDLE_RAMP_MS, 0), 1)
+        const up = rampUp * rampUp * (3 - 2 * rampUp)
+        reach = 1 - rampDown * rampDown * (3 - 2 * rampDown)
+        const level = up * reach
+        idle.set(level)
         // A carousel has no way round: it holds its card and lets the camera breathe.
         if (!carousel) {
-          // Speed follows `eased`; this is its integral, so the ring starts from rest without a jolt.
-          const turned = ramp < 1 ? rampSeconds * (ramp ** 3 - ramp ** 4 / 2) : seconds - rampSeconds / 2
-          spin.set(idleSpin.get() - IDLE_SPEED * turned)
+          spin.set(idleSpin.get() - IDLE_SPEED * idleTurn(since))
         }
         // The breath stays inside the camera's limits, so a touch never finds it out of range.
         const from = idleTilt.get()
         const centre = Math.min(Math.max(from, MIN_TILT + IDLE_BREATH), MAX_TILT - IDLE_BREATH)
         tilt.set(
-          from + (centre - from) * eased + IDLE_BREATH * eased * Math.sin((seconds * TURN) / IDLE_BREATH_SECONDS),
+          from + (centre - from) * up + IDLE_BREATH * level * Math.sin((since / 1000) * (TURN / IDLE_BREATH_SECONDS)),
         )
+        if (rampDown >= 1) {
+          // The show is over: the ring comes to rest on the nearest card, and the screen stops drawing.
+          if (!carousel) {
+            spin.set(withSpring(Math.round(spin.get() / step) * step, Springs.drift))
+          }
+          speed.set(0)
+          setResting(true)
+          return
+        }
       } else if (idle.get() > 0) {
         idle.set(Math.max(idle.get() - elapsed / IDLE_FADE_MS, 0))
       }
+
+      // The hover swings less as the show winds down, and swells back over IDLE_FADE_MS once touched.
+      state.hoverReach =
+        reach < state.hoverReach
+          ? reach
+          : state.hoverReach + (reach - state.hoverReach) * Math.min(elapsed / IDLE_FADE_MS, 1)
+      state.hover = (state.hover + elapsed) % (2 * HOVER_MS)
+      float.set(0.5 + state.hoverReach * 0.25 * (1 - Math.cos((Math.PI * state.hover) / HOVER_MS)))
     }
     const now = spin.get()
     if (elapsed) {
@@ -387,26 +440,35 @@ export function HomeScreen() {
     }
   })
 
-  // Lean, spread and the idle turn are motion: off when the screen is hidden or under Reduce Motion.
+  // Lean, spread, the hover and the idle turn are motion: off when the screen is hidden, under Reduce
+  // Motion, or once the idle show has wound down.
   useEffect(() => {
-    const active = focused && !reduceMotion
+    const active = focused && !reduceMotion && !resting
     ringClock.setActive(active)
-    // Coming back to the screen counts as a touch.
-    quiet.set(0)
-    if (!active) {
+    if (active) {
+      // Coming back to the screen counts as a touch; the hover starts from rest.
+      quiet.set(0)
+      clockState.current.hover = 0
+      clockState.current.hoverReach = 1
+    } else {
       speed.set(0)
       idle.set(0)
+      float.set(withTiming(0.5, { duration: 400 }))
     }
-  }, [focused, reduceMotion, ringClock, speed, quiet, idle])
+  }, [focused, reduceMotion, resting, ringClock, speed, quiet, idle, float])
 
-  // The ring hovers: a slow rise and fall, eased to rest when the screen is hidden or under Reduce Motion.
+  // A ring that came to rest wakes when the screen is left, so it is alive again on return.
   useEffect(() => {
-    float.set(
-      focused && !reduceMotion
-        ? withRepeat(withTiming(1, { duration: 3600, easing: Easing.inOut(Easing.sin) }), -1, true)
-        : withTiming(0.5, { duration: 400 }),
-    )
-  }, [focused, reduceMotion, float])
+    if (!focused) {
+      setResting(false)
+    }
+  }, [focused])
+
+  /** A touch: holds off the idle show, and wakes a ring that has come to rest. */
+  const wake = () => {
+    quiet.set(0)
+    setResting(false)
+  }
 
   // Runs for drags and for programmatic turns; the ref check makes the latter a no-op.
   // Cards passing the front during the idle turn are `silent`: nobody chose them.
@@ -440,7 +502,7 @@ export function HomeScreen() {
     enabled: focused,
     onBegin: () => {
       held.set(true)
-      quiet.set(0)
+      wake()
       // Reading and writing back stops a running spin under the finger.
       dragStart.set(spin.get())
       spin.set(dragStart.get())
@@ -516,7 +578,7 @@ export function HomeScreen() {
       return
     }
 
-    quiet.set(0)
+    wake()
     const current = spin.get()
     const target = -index * step
     spin.set(withSpring(carousel ? target : target + Math.round((current - target) / TURN) * TURN, Springs.drift))
@@ -536,6 +598,7 @@ export function HomeScreen() {
         drop={cardWidth / CARD_ASPECT / 2}
         idle={idle}
         pose={pose}
+        still={resting}
         preset={selectedCard?.style.preset ?? null}
         uri={selectedCard?.style.backgroundUri ?? selectedCard?.info.photoUri ?? null}
       />
