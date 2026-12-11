@@ -1,5 +1,5 @@
 diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index 48cbc3f816d057d02d5f5dddfac12bb4a4dda3a2..a1071e3e14d798d3f0ed579214cd7ea32477fadb 100644
+index 932a2f383a4e67f6a5b16d36219a86f4fc567382..76dc9e024e136163b5955f936db9b3a0ebceee84 100644
 --- a/src/buildOptions.ts
 +++ b/src/buildOptions.ts
 @@ -4,6 +4,7 @@ import { inlinePlatform } from './inlinePlatform'
@@ -10,14 +10,36 @@ index 48cbc3f816d057d02d5f5dddfac12bb4a4dda3a2..a1071e3e14d798d3f0ed579214cd7ea3
  import { reactCompiler } from './reactCompiler'
  import { removeRuntimeImports } from './removeRuntimeImports'
  
-@@ -23,6 +24,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
-     transform: {
-       // Selects React's development or production build.
-       define: {
-+        ...publicEnvDefines(entry),
-         __DEV__: mode === 'development' ? 'true' : 'false',
-         'process.env.NODE_ENV': JSON.stringify(mode),
-       },
+@@ -40,7 +41,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
+       conditionNames: ['nitro-ui'],
+       mainFields: ['module', 'main'],
+     },
+-    transform: { define: define(mode) },
++    transform: { define: { ...publicEnvDefines(entry), ...define(mode) } },
+     onLog(level, log, handler) {
+       // Rolldown would otherwise turn it into a missing global at runtime.
+       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
+diff --git a/src/dev.ts b/src/dev.ts
+--- a/src/dev.ts
++++ b/src/dev.ts
+@@ -3,7 +3,8 @@ import type { BundleError, Plugin } from 'rolldown'
+ import { dev, type DevEngine } from 'rolldown/experimental'
+ import launchEditor from 'launch-editor'
+ import { devServerDefine } from './buildOptions'
++import { publicEnvDefines } from './publicEnv'
+ import { bundleDevClient } from './bundle'
+ import { inlinePlatform, type BundlePlatform } from './inlinePlatform'
+ import { nativeAssets, type DevServerAssets } from './nativeAssets'
+ import { optimizeNitroReexports } from './optimizeNitroReexports'
+@@ -86,7 +87,7 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+       // Rolldown would otherwise turn it into a missing global at runtime.
+       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
+     },
+-    transform: { define: devServerDefine },
++    transform: { define: { ...publicEnvDefines(resolve(entry)), ...devServerDefine } },
+     preserveEntrySignatures: false,
+     experimental: {
+       devMode: {
 diff --git a/src/publicEnv.ts b/src/publicEnv.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9fe270135

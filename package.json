@@ -7,12 +7,12 @@
     "app-viewfx": "workspace:*",
     "i18next": "27.2.10",
     "nanalytics": "0.1.0",
-    "nitro-mmkv": "0.4.0",
-    "nitro-ui-cli": "0.4.0",
-    "nitro-ui-core": "0.4.0",
-    "nitro-ui-layout-yoga": "0.4.0",
-    "nitro-ui-navigation": "0.4.0",
-    "nitro-ui-renderer": "0.4.0",
+    "nitro-mmkv": "0.5.0",
+    "nitro-ui-cli": "0.5.0",
+    "nitro-ui-core": "0.5.0",
+    "nitro-ui-layout-yoga": "0.5.0",
+    "nitro-ui-navigation": "0.5.0",
+    "nitro-ui-renderer": "0.5.0",
     "nitro-ui-tgfx": "^0.4.0",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
@@ -48,8 +48,8 @@
   },
   "patchedDependencies": {
     "nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8": "patches/nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8.patch",
-    "nitro-ui-bundler@0.4.0": "patches/nitro-ui-bundler@0.4.0.patch",
-    "nitro-ui-navigation@0.4.0": "patches/nitro-ui-navigation@0.4.0.patch"
+    "nitro-ui-bundler@0.5.0": "patches/nitro-ui-bundler@0.5.0.patch",
+    "nitro-ui-navigation@0.5.0": "patches/nitro-ui-navigation@0.5.0.patch"
   },
   "trustedDependencies": [
     "@bugsnag/cli"
