@@ -30,7 +30,10 @@ export interface IconProps {
   color?: string
 }
 
-/** One of the `ui` glyphs in `src/assets/icons/ui`, tinted. */
+/**
+ * One of the `ui` glyphs in `src/assets/icons/ui`, tinted. The glyphs are Kubai two-tone icons
+ * (icons.kubai.design) flattened to a 40% body and an opaque accent, so one tint keeps both tones.
+ */
 export function Icon({ name, size = 24, color }: IconProps) {
   return (
     <Image
